@@ -231,14 +231,14 @@ bool RequestProcessorInstance::RequestInit() {
     if (sapiName == "apache2handler" || sapiName == "frankenphp" || sapiName == "fpm-fcgi") {
         // These SAPIs can serve multiple sites per process.
         // We need to reload config each request to detect token changes
-          this->LoadConfigFromEnvironment();
+          this->LoadConfig();
       } else {
           // Other SAPIs retain their config after the first token is loaded.
           // If the token is not set at the first request, we try to reload it until we get a valid token.
           // Cached .env files are checked again only after the worker restarts.
           if (AIKIDO_GLOBAL(token) == "") {
               AIKIDO_LOG_INFO("Loading Aikido config until we get a valid token for SAPI: %s...\n", AIKIDO_GLOBAL(sapi_name).c_str());
-              this->LoadConfigFromEnvironment();
+              this->LoadConfig();
           }
       }
 
@@ -288,7 +288,14 @@ bool RequestProcessorInstance::RequestInit() {
     return true;
 }
 
-void RequestProcessorInstance::LoadConfig(const std::string& previousToken, const std::string& currentToken) {
+void RequestProcessorInstance::LoadConfig(const std::string& userProvidedToken) {
+    std::string previousToken = AIKIDO_GLOBAL(token);
+    std::string currentToken = userProvidedToken;
+    if (currentToken.empty()) {
+        LoadEnvironment();
+        currentToken = AIKIDO_GLOBAL(token);
+    }
+
     if (requestProcessor.requestProcessorConfigUpdateFn == nullptr || this->requestProcessorInstance == nullptr) {
         return;
     }
@@ -302,17 +309,6 @@ void RequestProcessorInstance::LoadConfig(const std::string& previousToken, cons
     this->ReportStats();
     std::string initJson = requestProcessor.GetInitData(currentToken);
     requestProcessor.requestProcessorConfigUpdateFn(this->requestProcessorInstance, GoCreateString(initJson));
-}
-
-void RequestProcessorInstance::LoadConfigFromEnvironment() {
-    std::string previousToken = AIKIDO_GLOBAL(token);
-    LoadEnvironment();
-    std::string currentToken = AIKIDO_GLOBAL(token);
-    LoadConfig(previousToken, currentToken);
-}
-
-void RequestProcessorInstance::LoadConfigWithTokenFromPHPSetToken(const std::string& tokenFromMiddleware) {
-    LoadConfig(AIKIDO_GLOBAL(token), tokenFromMiddleware);
 }
 
 void RequestProcessorInstance::RequestShutdown() {

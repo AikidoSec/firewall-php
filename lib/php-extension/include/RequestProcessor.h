@@ -65,9 +65,7 @@ class RequestProcessorInstance {
     bool SetUser(const std::string& id, const std::string& username);
     bool IsBlockingEnabled();
     bool ReportStats();
-    void LoadConfig(const std::string& previousToken, const std::string& currentToken);
-    void LoadConfigFromEnvironment();
-    void LoadConfigWithTokenFromPHPSetToken(const std::string& tokenFromMiddleware);
+    void LoadConfig(const std::string& userProvidedToken = "");
     void RequestShutdown();
 
 
