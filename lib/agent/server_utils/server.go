@@ -56,18 +56,12 @@ func Register(serverKey ServerKey, requestProcessorPID int32, req *protos.Config
 
 	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
 
-	wasPastDeleted := globals.IsPastDeletedServer(serverKey)
-
 	// PHP workers can use the local server state before the initial cloud sync
 	// finishes. Holding this lock would make them wait for network I/O and time out.
 	globals.ServersMutex.Unlock()
 
 	cloud.Init(server)
-	if wasPastDeleted {
-		log.InfofMainAndServer(server.Logger, "Server \"AIK_RUNTIME_***%s\" (server PID: %d) was registered before for this server PID, but deleted due to inactivity! Skipping start event as it was sent before...", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
-	} else {
-		cloud.SendStartEvent(server)
-	}
+	cloud.SendStartEvent(server)
 
 	// Started after the start event, as the config it returns can be the one enabling realtime updates
 	cloud.StartConfigStreamRoutine(server)

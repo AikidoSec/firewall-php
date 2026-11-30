@@ -52,12 +52,7 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 			Token: key.Token, ServerPid: key.ServerPID, Endpoint: endpoint, ConfigEndpoint: configEndpoint, Blocking: blocking,
 		})
 		require.NoError(t, err)
-		t.Cleanup(func() {
-			server_utils.Unregister(key)
-			globals.ServersMutex.Lock()
-			delete(globals.PastDeletedServers, key)
-			globals.ServersMutex.Unlock()
-		})
+		t.Cleanup(func() { server_utils.Unregister(key) })
 		return globals.GetServer(key)
 	}
 	a := register(first, api.URL, api.URL, false)
