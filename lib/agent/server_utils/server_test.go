@@ -1,16 +1,51 @@
 package server_utils
 
 import (
+	"encoding/json"
 	"main/aikido_types"
+	"main/constants"
 	"main/globals"
 	"main/ipc/protos"
 	"main/log"
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
+
+func TestRegistrationSendsStartEventWhenPIDIsReused(t *testing.T) {
+	log.Init()
+	t.Cleanup(log.Uninit)
+	var starts atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == constants.EventsAPI {
+			var event aikido_types.Started
+			if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+				t.Errorf("invalid event: %v", err)
+			} else if event.Type == "started" {
+				starts.Add(1)
+			}
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(api.Close)
+
+	key := aikido_types.ServerKey{Token: "AIK_RUNTIME_PID_REUSE", ServerPID: 123}
+	config := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
+	t.Cleanup(func() { Unregister(key) })
+	Register(key, 123, config)
+	Register(key, 123, config)
+	if got := starts.Load(); got != 1 {
+		t.Fatalf("got %d start events for the same running process, want 1", got)
+	}
+	Unregister(key)
+	Register(key, 123, config)
+	if got := starts.Load(); got != 2 {
+		t.Fatalf("got %d start events after PID reuse, want 2", got)
+	}
+}
 
 func TestRegisterDoesNotBlockServerLookupsDuringCloudRequest(t *testing.T) {
 	log.Init()
@@ -62,9 +97,6 @@ func TestRegisterDoesNotBlockServerLookupsDuringCloudRequest(t *testing.T) {
 		if globals.GetServer(serverKey) != nil {
 			Unregister(serverKey)
 		}
-		globals.ServersMutex.Lock()
-		delete(globals.PastDeletedServers, serverKey)
-		globals.ServersMutex.Unlock()
 		cloudServer.Close()
 	})
 

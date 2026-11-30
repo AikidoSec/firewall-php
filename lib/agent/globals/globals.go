@@ -8,7 +8,6 @@ import (
 var Machine MachineData
 
 var Servers = make(map[ServerKey]*ServerData)
-var PastDeletedServers = make(map[ServerKey]bool)
 var ServersMutex sync.RWMutex
 
 func GetServer(serverKey ServerKey) *ServerData {
@@ -64,10 +63,4 @@ func DeleteServer(ServerKey ServerKey) {
 	ServersMutex.Lock()
 	defer ServersMutex.Unlock()
 	delete(Servers, ServerKey)
-	PastDeletedServers[ServerKey] = true
-}
-
-func IsPastDeletedServer(ServerKey ServerKey) bool {
-	_, exists := PastDeletedServers[ServerKey]
-	return exists
 }
