@@ -202,8 +202,6 @@ func GetCloudConfig(server *ServerData, timeout time.Duration) {
 		return
 	}
 
-	fmt.Printf("[GetCloudConfig] Successfully received cloud config for token \"AIK_RUNTIME_***%s\", ConfigUpdatedAt=%d, endpoints=%d\n",
-		utils.AnonymizeToken(server.AikidoConfig.Token), cloudConfig.ConfigUpdatedAt, len(cloudConfig.Endpoints))
 	log.Debugf(nil, "Got cloud config for server \"AIK_RUNTIME_***%s\"!", utils.AnonymizeToken(server.AikidoConfig.Token))
 	setCloudConfig(server, cloudConfig)
 }

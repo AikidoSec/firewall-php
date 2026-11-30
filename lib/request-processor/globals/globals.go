@@ -24,7 +24,7 @@ const (
 
 var (
 	CurrentLogLevel = LogErrorLevel
-	Logger          = log.New(os.Stdout, "", 0)
+	Logger          = log.New(os.Stderr, "", 0)
 	CliLogging      = true
 	LogFilePath     = ""
 	LogMutex        sync.RWMutex
