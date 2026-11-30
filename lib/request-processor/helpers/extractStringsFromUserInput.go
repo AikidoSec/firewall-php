@@ -3,7 +3,6 @@ package helpers
 import (
 	"fmt"
 	"reflect"
-	"strconv"
 	"strings"
 )
 
@@ -54,15 +53,14 @@ func collectInputStrings(obj interface{}, path string, depth int, results map[st
 	val := reflect.ValueOf(obj)
 	switch val.Kind() {
 	case reflect.Map:
-		iter := val.MapRange()
-		for iter.Next() {
-			keyStr := fmt.Sprintf("%v", iter.Key().Interface())
+		for _, key := range val.MapKeys() {
+			keyStr := fmt.Sprintf("%v", key.Interface())
 			results[keyStr] = path
-			collectInputStrings(iter.Value().Interface(), prefix+"."+keyStr, depth+1, results, false)
+			collectInputStrings(val.MapIndex(key).Interface(), prefix+"."+keyStr, depth+1, results, false)
 		}
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < val.Len(); i++ {
-			collectInputStrings(val.Index(i).Interface(), prefix+".["+strconv.Itoa(i)+"]", depth+1, results, false)
+			collectInputStrings(val.Index(i).Interface(), prefix+fmt.Sprintf(".[%d]", i), depth+1, results, false)
 		}
 
 		// Add array as string to results
