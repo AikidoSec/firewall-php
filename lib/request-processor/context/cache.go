@@ -38,7 +38,7 @@ func ContextSetMap(instance *instance.RequestProcessorInstance, contextId int, r
 		parsed := parseFunc(contextData)
 		*parsedPtr = &parsed
 		if stringsPtr != nil {
-			strings := helpers.ExtractStringsFromUserInput(parsed, []helpers.PathPart{}, 0)
+			strings := helpers.ExtractStringsFromUserInput(parsed)
 			*stringsPtr = &strings
 		}
 	}
