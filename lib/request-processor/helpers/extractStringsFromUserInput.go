@@ -6,24 +6,6 @@ import (
 	"strings"
 )
 
-type PathPart struct {
-	Type  string
-	Key   string
-	Index int
-}
-
-func (part PathPart) appendTo(prefix string) string {
-	switch part.Type {
-	case "object":
-		return prefix + "." + part.Key
-	case "array":
-		return prefix + fmt.Sprintf(".[%d]", part.Index)
-	case "jwt":
-		return prefix + "<jwt>"
-	}
-	return prefix
-}
-
 const maxDepth = 1024
 
 // extractStringsFromUserInput recursively extracts strings from user input and stops at maxDepth to prevent stack overflow
@@ -48,13 +30,11 @@ func collectInputStrings(obj interface{}, path string, depth int, results map[st
 		for _, key := range val.MapKeys() {
 			keyStr := fmt.Sprintf("%v", key.Interface())
 			results[keyStr] = path
-			part := PathPart{Type: "object", Key: keyStr}
-			collectInputStrings(val.MapIndex(key).Interface(), part.appendTo(prefix), depth+1, results)
+			collectInputStrings(val.MapIndex(key).Interface(), prefix+"."+keyStr, depth+1, results)
 		}
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < val.Len(); i++ {
-			part := PathPart{Type: "array", Index: i}
-			collectInputStrings(val.Index(i).Interface(), part.appendTo(prefix), depth+1, results)
+			collectInputStrings(val.Index(i).Interface(), prefix+fmt.Sprintf(".[%d]", i), depth+1, results)
 		}
 
 		// Add array as string to results
@@ -74,8 +54,7 @@ func collectInputStrings(obj interface{}, path string, depth int, results map[st
 		results[str] = path
 		jwt := tryDecodeAsJWT(str)
 		if jwt.JWT {
-			part := PathPart{Type: "jwt"}
-			collectInputStrings(jwt.Object, part.appendTo(prefix), depth+1, results)
+			collectInputStrings(jwt.Object, prefix+"<jwt>", depth+1, results)
 		}
 	}
 }
