@@ -6,48 +6,22 @@ import (
 	"strings"
 )
 
-type PathPart struct {
-	Type  string
-	Key   string
-	Index int
-}
-
-// buildPathToPayload builds the path to the payload
-func buildPathToPayload(pathToPayload []PathPart) string {
-	if len(pathToPayload) == 0 {
-		return "."
-	}
-
-	path := ""
-	for _, part := range pathToPayload {
-		switch part.Type {
-		case "jwt":
-			path += "<jwt>"
-		case "object":
-			path += "." + part.Key
-		case "array":
-			path += fmt.Sprintf(".[%d]", part.Index)
-		}
-	}
-	return path
-}
-
 const maxDepth = 1024
 
 // extractStringsFromUserInput recursively extracts strings from user input and stops at maxDepth to prevent stack overflow
-func ExtractStringsFromUserInput(obj interface{}, pathToPayload []PathPart, depth int) map[string]string {
+func ExtractStringsFromUserInput(obj interface{}) map[string]string {
 	results := make(map[string]string)
-	collectInputStrings(obj, buildPathToPayload(pathToPayload), depth, results, len(pathToPayload) == 0)
+	collectInputStrings(obj, ".", 0, results)
 	return results
 }
 
-func collectInputStrings(obj interface{}, path string, depth int, results map[string]string, atRoot bool) {
+func collectInputStrings(obj interface{}, path string, depth int, results map[string]string) {
 	if depth > maxDepth {
 		return
 	}
 
 	prefix := path
-	if atRoot {
+	if depth == 0 {
 		prefix = ""
 	}
 	val := reflect.ValueOf(obj)
@@ -56,11 +30,11 @@ func collectInputStrings(obj interface{}, path string, depth int, results map[st
 		for _, key := range val.MapKeys() {
 			keyStr := fmt.Sprintf("%v", key.Interface())
 			results[keyStr] = path
-			collectInputStrings(val.MapIndex(key).Interface(), prefix+"."+keyStr, depth+1, results, false)
+			collectInputStrings(val.MapIndex(key).Interface(), prefix+"."+keyStr, depth+1, results)
 		}
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < val.Len(); i++ {
-			collectInputStrings(val.Index(i).Interface(), prefix+fmt.Sprintf(".[%d]", i), depth+1, results, false)
+			collectInputStrings(val.Index(i).Interface(), prefix+fmt.Sprintf(".[%d]", i), depth+1, results)
 		}
 
 		// Add array as string to results
@@ -80,7 +54,7 @@ func collectInputStrings(obj interface{}, path string, depth int, results map[st
 		results[str] = path
 		jwt := tryDecodeAsJWT(str)
 		if jwt.JWT {
-			collectInputStrings(jwt.Object, prefix+"<jwt>", depth+1, results, false)
+			collectInputStrings(jwt.Object, prefix+"<jwt>", depth+1, results)
 		}
 	}
 }
