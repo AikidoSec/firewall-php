@@ -192,6 +192,22 @@ def _handle_test_scenario_impl(data, root_tests_dir, test_lib_dir, server, bench
             mock_aikido_core.wait()
             print(f"Mock server on port {mock_port} stopped.")
 
+def start_frankenphp_mocks(tests_data):
+    for offset in range(0, len(tests_data), MAX_CONCURRENT_STARTUPS):
+        batch = tests_data[offset:offset + MAX_CONCURRENT_STARTUPS]
+        for data in batch:
+            port = data["mock_port"]
+            print(f"Starting mock server on port {port} for {data['test_name']}...")
+            data["mock_process"] = subprocess.Popen(
+                ["python3", "-u", "mock_aikido_core.py", str(port), data["config_path"]],
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+
+        for data in batch:
+            port = data["mock_port"]
+            if not wait_for_port_ready(port, timeout=MOCK_START_TIMEOUT):
+                raise RuntimeError(f"Mock server on port {port} for {data['test_name']} failed to start within {MOCK_START_TIMEOUT} seconds")
+
 def main(root_tests_dir, test_lib_dir, test_dirs, server="php-built-in", benchmark=False, valgrind=False, debug=False):
     server_init = servers[server][INIT]
     if server_init is not None:
@@ -237,21 +253,7 @@ def main(root_tests_dir, test_lib_dir, test_dirs, server="php-built-in", benchma
     if server in ["frankenphp-worker", "frankenphp-classic"]:
         print(f"Starting all mock servers for {server} mode...")
         try:
-            for offset in range(0, len(tests_data), MAX_CONCURRENT_STARTUPS):
-                batch = tests_data[offset:offset + MAX_CONCURRENT_STARTUPS]
-                for data in batch:
-                    port = data["mock_port"]
-                    print(f"Starting mock server on port {port} for {data['test_name']}...")
-                    data["mock_process"] = subprocess.Popen(
-                        ["python3", "-u", "mock_aikido_core.py", str(port), data["config_path"]],
-                        cwd=os.path.dirname(os.path.abspath(__file__))
-                    )
-
-                for data in batch:
-                    port = data["mock_port"]
-                    if not wait_for_port_ready(port, timeout=MOCK_START_TIMEOUT):
-                        raise RuntimeError(f"Mock server on port {port} for {data['test_name']} failed to start within {MOCK_START_TIMEOUT} seconds")
-
+            start_frankenphp_mocks(tests_data)
             server_start = servers[server][START_SERVER]
             server_start(tests_data[0], test_lib_dir, valgrind)
         except BaseException:
