@@ -157,7 +157,7 @@ func GetUrl(instance *instance.RequestProcessorInstance) string {
 
 func GetBodyRaw(instance *instance.RequestProcessorInstance) string {
 	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetBody, &ctx.BodyRaw)
+	return GetFromCache(instance, ContextSetBodyRaw, &ctx.BodyRaw)
 }
 
 func GetParsedRoute(instance *instance.RequestProcessorInstance) string {
@@ -206,7 +206,7 @@ func GetCookiesParsed(instance *instance.RequestProcessorInstance) map[string]in
 
 func GetBodyParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {
 	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetBody, &ctx.BodyParsedFlattened)
+	return GetFromCache(instance, ContextSetBodyIndex, &ctx.BodyParsedFlattened)
 }
 
 func GetQueryParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {

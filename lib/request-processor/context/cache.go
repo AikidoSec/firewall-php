@@ -58,9 +58,40 @@ func ContextSetString(instance *instance.RequestProcessorInstance, context_id in
 	*m = &temp
 }
 
+func ContextSetBodyRaw(instance *instance.RequestProcessorInstance) {
+	c := GetContext(instance)
+	ContextSetString(instance, C.CONTEXT_BODY, &c.BodyRaw)
+}
+
 func ContextSetBody(instance *instance.RequestProcessorInstance) {
 	c := GetContext(instance)
-	ContextSetMap(instance, C.CONTEXT_BODY, &c.BodyRaw, &c.BodyParsed, &c.BodyParsedFlattened, utils.ParseBody)
+	if c.BodyParsed == nil {
+		ContextSetBodyRaw(instance)
+		if c.BodyRaw != nil {
+			parsed := utils.ParseBody(*c.BodyRaw)
+			c.BodyParsed = &parsed
+		}
+	}
+}
+
+func ContextSetBodyIndex(instance *instance.RequestProcessorInstance) {
+	c := GetContext(instance)
+	if c.BodyParsedFlattened != nil {
+		return
+	}
+	if c.BodyParsed == nil {
+		ContextSetBodyRaw(instance)
+		if c.BodyRaw == nil {
+			return
+		}
+		if index, ok := helpers.IndexJSONBody(*c.BodyRaw); ok {
+			c.BodyParsedFlattened = &index
+			return
+		}
+		ContextSetBody(instance)
+	}
+	index := helpers.ExtractStringsFromUserInput(*c.BodyParsed)
+	c.BodyParsedFlattened = &index
 }
 
 func ContextSetQuery(instance *instance.RequestProcessorInstance) {
