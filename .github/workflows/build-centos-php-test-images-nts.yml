@@ -18,6 +18,7 @@ jobs:
   build-amd64:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       matrix:
         php_version: ['7.4','8.0','8.1','8.2','8.3','8.4','8.5','8.6']
@@ -49,6 +50,7 @@ jobs:
   build-arm64:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     strategy:
       matrix:
         php_version: ['7.4','8.0','8.1','8.2','8.3','8.4','8.5','8.6']
@@ -80,6 +82,7 @@ jobs:
   publish-manifests:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     needs: [build-amd64, build-arm64]
     strategy:
       matrix:

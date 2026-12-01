@@ -16,6 +16,7 @@ jobs:
   build_libs:
     name: Build Go libs ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-build-libs:v1
@@ -86,6 +87,7 @@ jobs:
   build_php_extension:
     name: Build php ${{ matrix.php_version }} extension ${{ matrix.abi }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions: { contents: read, packages: read }
     env:
       EXTENSION_ABI: ${{ matrix.abi }}
@@ -144,6 +146,7 @@ jobs:
   build_rpm:
     name: Build rpm ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     env:
       ARCH: ${{ matrix.arch }}
     container:
@@ -271,6 +274,7 @@ jobs:
   build_deb:
     name: Build deb ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     env:
       ARCH: ${{ matrix.arch }}
     container:
@@ -342,6 +346,7 @@ jobs:
   build_alpine_libs:
     name: Build Alpine Go libs ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions: { contents: read, packages: read }
     strategy:
       fail-fast: false
@@ -409,6 +414,7 @@ jobs:
   build_alpine_extension:
     name: Build Alpine PHP ${{ matrix.php_version }} ${{ matrix.abi }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions: { contents: read, packages: read }
     env:
       EXTENSION_ABI: ${{ matrix.abi }}
@@ -474,6 +480,7 @@ jobs:
     name: Build APK ${{ matrix.arch }}
     needs: [build_alpine_libs, build_alpine_extension]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -544,6 +551,7 @@ jobs:
     name: Alpine ${{ matrix.alpine_version }} APK lifecycle ${{ matrix.arch }}
     needs: [build_apk]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -610,6 +618,7 @@ jobs:
     needs: [build_apk]
     permissions: { actions: read, contents: read, packages: read }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     env:
       TEST_IMAGE: ghcr.io/aikidosec/firewall-php-test-alpine-${{ matrix.abi }}:${{ matrix.php_version }}-v1
     strategy:
@@ -720,6 +729,7 @@ jobs:
     needs: [build_apk]
     permissions: { actions: read, contents: read, packages: read }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     env:
       AIKIDO_LOG_LEVEL: DEBUG
       TEST_IMAGE: ghcr.io/aikidosec/firewall-php-test-alpine-zts:${{ matrix.php_version }}-v1
@@ -814,6 +824,7 @@ jobs:
   test_php_centos:
     name: CentOS NTS php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-test-centos-nts:${{ matrix.php_version }}-v3
@@ -927,6 +938,7 @@ jobs:
   test_php_ubuntu:
     name: Ubuntu NTS php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-test-ubuntu-nts:${{ matrix.php_version }}-v3
@@ -1012,6 +1024,7 @@ jobs:
   test_php_ubuntu_zts:
     name: Ubuntu ZTS php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-test-ubuntu-zts:${{ matrix.php_version }}-v3
@@ -1100,6 +1113,7 @@ jobs:
   test_php_centos_zts:
     name: CentOS ZTS php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-test-centos-zts:${{ matrix.php_version }}-v3
@@ -1216,6 +1230,7 @@ jobs:
   test_php_frankenphp:
     name: CentOS FrankenPHP php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-test-centos-zts:${{ matrix.php_version }}-v3
@@ -1293,6 +1308,7 @@ jobs:
   test_php_frankenphp_ubuntu:
     name: Ubuntu FrankenPHP php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions: { contents: read, packages: read }
     container:
       image: ghcr.io/aikidosec/firewall-php-test-ubuntu-zts:${{ matrix.php_version }}-v3
@@ -1361,6 +1377,7 @@ jobs:
   test_php_qa_action_controlling_tests_apache_mod_php:
     name: QA apache-mod-php
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [ build_deb ]
     steps:
 
@@ -1395,6 +1412,7 @@ jobs:
   test_php_qa_action_controlling_tests_apache_php_fpm:
     name: QA apache-php-fpm
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [ build_deb ]
     steps:
 
@@ -1429,6 +1447,7 @@ jobs:
   test_php_qa_action_controlling_tests_nginx_php_fpm:
     name: QA nginx-php-fpm
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [ build_deb ]
     steps:
 
@@ -1464,6 +1483,7 @@ jobs:
     permissions: { contents: read }
     name: Tests (zen-demo-php)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [ build_deb ]
     steps:
 
