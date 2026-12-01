@@ -64,7 +64,8 @@ failed_tests = []
 
 lock = threading.Lock()
 MOCK_START_TIMEOUT = 30
-startup_slots = threading.Semaphore(4)
+MAX_CONCURRENT_STARTUPS = 4
+startup_slots = threading.Semaphore(MAX_CONCURRENT_STARTUPS)
 
 def is_port_in_active_use(port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -191,6 +192,22 @@ def _handle_test_scenario_impl(data, root_tests_dir, test_lib_dir, server, bench
             mock_aikido_core.wait()
             print(f"Mock server on port {mock_port} stopped.")
 
+def start_frankenphp_mocks(tests_data):
+    for offset in range(0, len(tests_data), MAX_CONCURRENT_STARTUPS):
+        batch = tests_data[offset:offset + MAX_CONCURRENT_STARTUPS]
+        for data in batch:
+            port = data["mock_port"]
+            print(f"Starting mock server on port {port} for {data['test_name']}...")
+            data["mock_process"] = subprocess.Popen(
+                ["python3", "-u", "mock_aikido_core.py", str(port), data["config_path"]],
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+
+        for data in batch:
+            port = data["mock_port"]
+            if not wait_for_port_ready(port, timeout=MOCK_START_TIMEOUT):
+                raise RuntimeError(f"Mock server on port {port} for {data['test_name']} failed to start within {MOCK_START_TIMEOUT} seconds")
+
 def main(root_tests_dir, test_lib_dir, test_dirs, server="php-built-in", benchmark=False, valgrind=False, debug=False):
     server_init = servers[server][INIT]
     if server_init is not None:
@@ -235,28 +252,17 @@ def main(root_tests_dir, test_lib_dir, test_dirs, server="php-built-in", benchma
     # since one FrankenPHP process handles all tests and initializes immediately
     if server in ["frankenphp-worker", "frankenphp-classic"]:
         print(f"Starting all mock servers for {server} mode...")
-        for test_data in tests_data:
-            test_name = test_data["test_name"]
-            mock_port = test_data["mock_port"]
-            print(f"Starting mock server on port {mock_port} for {test_name}...")
-            mock_process = subprocess.Popen(
-                ["python3", "-u", "mock_aikido_core.py", str(mock_port), test_data["config_path"]],
-                cwd=os.path.dirname(os.path.abspath(__file__))
-            )
-            test_data["mock_process"] = mock_process
-        
-        # Wait for ALL mock servers to be ready
-        print("Waiting for all mock servers to be ready...")
-        for test_data in tests_data:
-            mock_port = test_data["mock_port"]
-            test_name = test_data["test_name"]
-            if not wait_for_port_ready(mock_port, timeout=10):
-                raise RuntimeError(f"Mock server on port {mock_port} for {test_name} failed to start")
-        print(f"All {len(tests_data)} mock servers are ready!")
-        
-        # Now start FrankenPHP ONCE with all mock servers ready
-        server_start = servers[server][START_SERVER]
-        server_start(tests_data[0], test_lib_dir, valgrind)
+        try:
+            start_frankenphp_mocks(tests_data)
+            server_start = servers[server][START_SERVER]
+            server_start(tests_data[0], test_lib_dir, valgrind)
+        except BaseException:
+            for data in tests_data:
+                process = data.get("mock_process")
+                if process is not None:
+                    process.terminate()
+                    process.wait()
+            raise
         print(f"FrankenPHP started with all mock servers ready")
     
     threads = []
