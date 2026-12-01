@@ -2,6 +2,7 @@ package helpers
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 )
 
@@ -22,10 +23,9 @@ func tryDecodeAsJWT(jwt string) JWTDecodeResult {
 	if len(parts) != 3 {
 		return JWTDecodeResult{JWT: false}
 	}
-	//remove padding
 
 	payload, err := base64.RawURLEncoding.DecodeString(removePadding(parts[1]))
-	if err != nil {
+	if err != nil || !json.Valid(payload) {
 		return JWTDecodeResult{JWT: false}
 	}
 
