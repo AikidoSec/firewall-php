@@ -172,7 +172,7 @@ jobs:
           echo $AIKIDO_VERSION
           echo "AIKIDO_VERSION=$AIKIDO_VERSION" >> $GITHUB_ENV
           echo "AIKIDO_LIBZEN=libzen_internals_${ARCH}-unknown-linux-gnu.so" >> $GITHUB_ENV
-          echo "AIKIDO_LIBZEN_VERSION=0.1.64" >> $GITHUB_ENV
+          echo "AIKIDO_LIBZEN_VERSION=0.1.76" >> $GITHUB_ENV
 
       - name: Download artifacts (NTS)
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4
@@ -491,7 +491,7 @@ jobs:
           AIKIDO_VERSION=$(grep '#define PHP_AIKIDO_VERSION' lib/php-extension/include/php_aikido.h | awk -F'"' '{print $2}')
           echo "$AIKIDO_VERSION"
           echo "AIKIDO_VERSION=$AIKIDO_VERSION" >> "$GITHUB_ENV"
-          echo "AIKIDO_LIBZEN_VERSION=0.1.64" >> "$GITHUB_ENV"
+          echo "AIKIDO_LIBZEN_VERSION=0.1.76" >> "$GITHUB_ENV"
 
       - name: Download musl Go libraries
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4
