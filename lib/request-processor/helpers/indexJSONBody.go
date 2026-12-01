@@ -1,12 +1,13 @@
 package helpers
 
 import (
-	"encoding/json/jsontext"
 	"errors"
 	"io"
 	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/go-json-experiment/json/jsontext"
 )
 
 func IndexJSONBody(raw string) (map[string]string, bool) {
