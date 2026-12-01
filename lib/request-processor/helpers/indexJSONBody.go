@@ -65,13 +65,17 @@ func indexJSONValue(decoder *jsontext.Decoder, index map[string]string, path str
 			if err != nil {
 				return nil, err
 			}
+			part := reflect.ValueOf(value).String()
 			if count != 0 {
 				joined.WriteByte(',')
+			} else if decoder.PeekKind() == jsontext.KindEndArray {
+				index[part] = path
+				break
 			}
-			joined.WriteString(reflect.ValueOf(value).String())
+			joined.WriteString(part)
 			count++
 		}
-		if count != 0 {
+		if joined.Len() > 0 {
 			index[joined.String()] = path
 		}
 		_, err := decoder.ReadToken()
