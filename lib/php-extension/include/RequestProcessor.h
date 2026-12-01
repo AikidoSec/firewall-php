@@ -1,12 +1,12 @@
 #pragma once
 
-typedef void* (*CreateInstanceFn)(uint64_t threadId);
+typedef void* (*CreateInstanceFn)(uint64_t threadId, ContextCallback);
 typedef GoUint8 (*InitInstanceFn)(void* instancePtr, GoString initJson);
 typedef void (*DestroyInstanceFn)(uint64_t threadId);
 
 // Updated typedefs with instance pointer as first parameter
 typedef GoUint8 (*RequestProcessorInitFn)(GoString platformName, GoInt32 serverPID);
-typedef GoUint8 (*RequestProcessorContextInitFn)(void* instancePtr, ContextCallback);
+typedef GoUint8 (*RequestProcessorContextInitFn)(void* instancePtr);
 typedef GoUint8 (*RequestProcessorConfigUpdateFn)(void* instancePtr, GoString initJson);
 typedef GoUint8 (*RequestProcessorSetUserFn)(void* instancePtr, GoString id, GoString username);
 typedef char* (*RequestProcessorOnEventFn)(void* instancePtr, GoInt eventId);

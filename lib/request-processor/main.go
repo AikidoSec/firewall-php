@@ -36,8 +36,8 @@ var eventHandlers = map[int]HandlerFunction{
 }
 
 //export CreateInstance
-func CreateInstance(threadID uint64) unsafe.Pointer {
-	return instance.CreateInstance(threadID)
+func CreateInstance(threadID uint64, contextCallback C.ContextCallback) unsafe.Pointer {
+	return instance.CreateInstance(threadID, unsafe.Pointer(contextCallback))
 }
 
 //export InitInstance
@@ -118,7 +118,7 @@ func GoContextCallback(instance *instance.RequestProcessorInstance, contextId in
 }
 
 //export RequestProcessorContextInit
-func RequestProcessorContextInit(instancePtr unsafe.Pointer, contextCallback C.ContextCallback) (initOk bool) {
+func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	instance := instance.GetInstance(instancePtr)
 	defer func() {
 		if r := recover(); r != nil {
@@ -131,7 +131,6 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer, contextCallback C.C
 		return false
 	}
 
-	instance.SetContextCallback(unsafe.Pointer(contextCallback))
 	return context.Init(instancePtr, GoContextCallback)
 }
 

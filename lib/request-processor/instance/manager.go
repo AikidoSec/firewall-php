@@ -17,7 +17,7 @@ var (
 
 // CreateInstance creates or reuses an instance for the given thread.
 // Returns an unsafe.Pointer for C++ to store.
-func CreateInstance(threadID uint64) unsafe.Pointer {
+func CreateInstance(threadID uint64, callback unsafe.Pointer) unsafe.Pointer {
 	instancesMutex.Lock()
 	defer instancesMutex.Unlock()
 
@@ -26,6 +26,7 @@ func CreateInstance(threadID uint64) unsafe.Pointer {
 	}
 
 	instance := NewRequestProcessorInstance(threadID)
+	instance.SetContextCallback(callback)
 	instances[threadID] = instance
 
 	// Pin to prevent GC while C++ holds the pointer

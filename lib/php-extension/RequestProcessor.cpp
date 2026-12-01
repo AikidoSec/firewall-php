@@ -129,7 +129,7 @@ bool RequestProcessorInstance::ContextInit() {
     if (!this->requestInitialized || requestProcessor.requestProcessorContextInitFn == nullptr || this->requestProcessorInstance == nullptr) {
         return false;
     }
-    return requestProcessor.requestProcessorContextInitFn(this->requestProcessorInstance, GoContextCallback);
+    return requestProcessor.requestProcessorContextInitFn(this->requestProcessorInstance);
 }
 
 bool RequestProcessorInstance::SendEvent(EVENT_ID eventId, std::string& output) {
@@ -253,7 +253,7 @@ bool RequestProcessorInstance::RequestInit() {
     if (this->requestProcessorInstance == nullptr && requestProcessor.createInstanceFn != nullptr) {
         this->threadId = GetThreadID();
 
-        this->requestProcessorInstance = requestProcessor.createInstanceFn(this->threadId);
+        this->requestProcessorInstance = requestProcessor.createInstanceFn(this->threadId, GoContextCallback);
         if (this->requestProcessorInstance == nullptr) {
             AIKIDO_LOG_ERROR("Failed to create Go RequestProcessorInstance!\n");
             return false;
