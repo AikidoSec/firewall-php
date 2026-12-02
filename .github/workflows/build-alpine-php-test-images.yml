@@ -17,6 +17,7 @@ jobs:
   build-amd64:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +58,7 @@ jobs:
   build-arm64:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +99,7 @@ jobs:
   publish-manifests:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     needs: [build-amd64, build-arm64]
     strategy:
       fail-fast: false
