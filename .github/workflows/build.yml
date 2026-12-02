@@ -1379,10 +1379,18 @@ jobs:
           python3 run_server_tests.py ../tests/server ../tests/testlib --server=${{ matrix.server }} --max-runs=3
 
   test_php_qa_action_controlling_tests_apache_mod_php:
-    name: QA apache-mod-php
+    name: QA apache-mod-php ${{ matrix.php_image }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [ build_deb ]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php_image: php:8.4.28-apache-bookworm
+          - php_image: php:8.6.0-apache-trixie
+            # The upgrade test starts with Zen 1.4.0, which has no PHP 8.6 extension.
+            skip_tests: control-test-update-aikido
     steps:
 
       - name: Checkout zen-demo-php
@@ -1410,8 +1418,10 @@ jobs:
         uses: AikidoSec/firewall-tester-action@99764971a08a68e2c9dd9f2315cb02aa7706ba84 # v1.1.3
         with:
           dockerfile_path: ./zen-demo-php/Dockerfile.qa-control-apache-mod-php
+          build_args: PHP_IMAGE=${{ matrix.php_image }}
           app_env_file: ./zen-demo-php/.env.qa
           test_suite: php-control
+          skip_tests: ${{ matrix.skip_tests }}
 
   test_php_qa_action_controlling_tests_apache_php_fpm:
     name: QA apache-php-fpm
