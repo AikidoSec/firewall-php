@@ -1,5 +1,7 @@
 #include "Includes.h"
 
+#include <memory>
+
 #define GET_SERVER_VAR() \
     zval* serverVars = this->GetServerVar(); \
     if (!serverVars) { \
@@ -124,19 +126,20 @@ std::string Server::GetBody() {
         return this->GetPost();
     }
 
-    long maxlen = PHP_STREAM_COPY_ALL;
-    zend_string* contents;
-    php_stream* stream;
-
-    stream = php_stream_open_wrapper("php://input", "rb", 0 | REPORT_ERRORS, NULL);
-    if ((contents = php_stream_copy_to_mem(stream, maxlen, 0)) != NULL) {
-        php_stream_close(stream);
-        std::string result = std::string(ZSTR_VAL(contents), ZSTR_LEN(contents));
-        zend_string_release(contents);
-        return result;
+    auto closeStream = [](php_stream* stream) { php_stream_close(stream); };
+    std::unique_ptr<php_stream, decltype(closeStream)> stream(
+        php_stream_open_wrapper("php://input", "rb", REPORT_ERRORS, NULL), closeStream);
+    if (!stream) {
+        return "";
     }
-    php_stream_close(stream);
-    return "";
+
+    std::string result;
+    char buffer[8192];
+    ssize_t count;
+    while ((count = php_stream_read(stream.get(), buffer, sizeof(buffer))) > 0) {
+        result.append(buffer, static_cast<size_t>(count));
+    }
+    return result;
 }
 
 /**
