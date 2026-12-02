@@ -93,6 +93,19 @@ unordered_map<std::string, std::string> GetComposerPackages() {
     return packages;
 }
 
+bool UsesSymfonyHttpFoundation() {
+    std::string docRoot = AIKIDO_GLOBAL(server).GetVar("DOCUMENT_ROOT");
+    auto& cache = AIKIDO_GLOBAL(symfonyHttpFoundationCache);
+    auto cached = cache.find(docRoot);
+    if (cached != cache.end()) {
+        return cached->second;
+    }
+
+    bool usesSymfony = GetComposerPackages().count("symfony/http-foundation") != 0;
+    cache.emplace(docRoot, usesSymfony);
+    return usesSymfony;
+}
+
 unordered_map<std::string, std::string> GetPackages() {
     unordered_map<std::string, std::string> packages = GetPhpPackages();
     unordered_map<std::string, std::string> composerPackages = GetComposerPackages();
