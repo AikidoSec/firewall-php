@@ -184,15 +184,12 @@ message CustomEvent {
 }
 
 message Request {
-  reserved 5, 6;
-  reserved "headers", "body";
-
   string method = 1;
   string ipAddress = 2;
   string userAgent = 3;
   string url = 4;
-  string source = 7;
-  string route = 8;
+  string source = 5;
+  string route = 6;
 }
 
 message Metadata {
