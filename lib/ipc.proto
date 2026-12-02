@@ -183,20 +183,13 @@ message CustomEvent {
   int64 time = 6;
 }
 
-message Header {
-  string key = 1;
-  string value = 2;
-}
-
 message Request {
   string method = 1;
   string ipAddress = 2;
   string userAgent = 3;
   string url = 4;
-  repeated Header headers = 5;
-  string body = 6;
-  string source = 7;
-  string route = 8;
+  string source = 5;
+  string route = 6;
 }
 
 message Metadata {

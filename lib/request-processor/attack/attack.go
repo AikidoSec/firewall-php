@@ -20,18 +20,6 @@ func GetMetadataProto(metadata map[string]string) []*protos.Metadata {
 	return metadataProto
 }
 
-/* Convert headers map to protobuf structure to be sent via gRPC to the Agent */
-func GetHeadersProto(instance *instance.RequestProcessorInstance) []*protos.Header {
-	var headersProto []*protos.Header
-	for key, value := range context.GetHeadersParsed(instance) {
-		valueStr, ok := value.(string)
-		if ok {
-			headersProto = append(headersProto, &protos.Header{Key: key, Value: valueStr})
-		}
-	}
-	return headersProto
-}
-
 /* Construct the AttackDetected protobuf structure to be sent via gRPC to the Agent */
 func GetAttackDetectedProto(res utils.InterceptorResult, instance *instance.RequestProcessorInstance) *protos.AttackDetected {
 	token := instance.GetCurrentToken()
@@ -46,8 +34,6 @@ func GetAttackDetectedProto(res utils.InterceptorResult, instance *instance.Requ
 			IpAddress: context.GetIp(instance),
 			UserAgent: context.GetUserAgent(instance),
 			Url:       context.GetUrl(instance),
-			Headers:   GetHeadersProto(instance),
-			Body:      context.GetBodyRaw(instance),
 			Source:    "php",
 			Route:     context.GetRoute(instance),
 		},

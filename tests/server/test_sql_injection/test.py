@@ -1,3 +1,4 @@
+import json
 import requests
 import time
 import sys
@@ -10,7 +11,11 @@ from testlib import *
 '''
 
 def check_sql_injection(response_code, response_body, event_id, expected_json):
-    response = php_server_post("/testDetection", {"userId": "1 OR 1=1"})
+    response = php_server_post(
+        "/testDetection",
+        {"userId": "1 OR 1=1", "password": "synthetic-credential-password"},
+        headers={"Authorization": "Bearer synthetic-credential-token", "Cookie": "session=synthetic-credential-cookie"},
+    )
     assert_response_code_is(response, response_code)
     assert_response_body_contains(response, response_body)
     
@@ -19,7 +24,11 @@ def check_sql_injection(response_code, response_body, event_id, expected_json):
     events = mock_server_get_events()
     assert_events_length_is(events, event_id + 1)
     assert_started_event_is_valid(events[0])
-    assert_event_contains_subset_file(events[event_id], expected_json)
+    event = events[event_id]
+    assert_event_contains_subset_file(event, expected_json)
+    assert "headers" not in event["request"]
+    assert "body" not in event["request"]
+    assert "synthetic-credential" not in json.dumps(event)
 
 def run_test():
     check_sql_injection(500, "", 1, "expect_detection_blocked.json")

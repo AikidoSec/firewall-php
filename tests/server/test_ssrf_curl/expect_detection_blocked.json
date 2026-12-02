@@ -1,13 +1,7 @@
 {
     "type": "detected_attack",
     "request": {
-        "headers": {
-            "content_type": [
-                "application/json"
-            ]
-        },
         "method": "POST",
-        "body": "{\"url\": \"http://127.0.0.1:8081\"}",
         "source": "php",
         "route": "/testDetection"
     },
