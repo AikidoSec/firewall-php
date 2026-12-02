@@ -8,15 +8,6 @@ import (
 	"main/utils"
 )
 
-func GetHeaders(protoHeaders []*protos.Header) map[string][]string {
-	headers := map[string][]string{}
-
-	for _, header := range protoHeaders {
-		headers[header.Key] = []string{header.Value}
-	}
-	return headers
-}
-
 func GetMetadata(protoMetadata []*protos.Metadata) map[string]string {
 	metas := map[string]string{}
 
@@ -32,8 +23,6 @@ func GetRequestInfo(protoRequest *protos.Request) RequestInfo {
 		IPAddress: protoRequest.IpAddress,
 		UserAgent: protoRequest.UserAgent,
 		URL:       protoRequest.Url,
-		Headers:   GetHeaders(protoRequest.Headers),
-		Body:      protoRequest.Body,
 		Source:    protoRequest.Source,
 		Route:     protoRequest.Route,
 	}

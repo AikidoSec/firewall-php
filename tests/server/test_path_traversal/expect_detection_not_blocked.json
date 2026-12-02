@@ -1,13 +1,7 @@
 {
     "type": "detected_attack",
     "request": {
-        "headers": {
-            "content_type": [
-                "application/json"
-            ]
-        },
         "method": "POST",
-        "body": "{\"file\": \"/etc/passwd\"}",
         "route": "/testDetection"
     },
     "attack": {

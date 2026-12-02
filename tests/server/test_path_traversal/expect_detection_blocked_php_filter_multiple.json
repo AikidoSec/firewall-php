@@ -1,13 +1,7 @@
 {
     "type": "detected_attack",
     "request": {
-        "headers": {
-            "content_type": [
-                "application/json"
-            ]
-        },
         "method": "POST",
-        "body": "{\"file\": \"php://filter/resource=php://filter/resource=php://filter/resource=php://filter/resource=php://filter/resource=php://filter/resource=php://filter/convert.base64-encode/resource=/etc/passwd\"}",
         "route": "/testDetection"
     },
     "attack": {

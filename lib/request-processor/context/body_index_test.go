@@ -51,7 +51,10 @@ func TestBodyIndexMatchesParsedBody(t *testing.T) {
 				if !parsedFirst && (ctx.BodyParsed == nil) != tc.direct {
 					t.Fatalf("unexpected parsed-body cache after indexing")
 				}
-				if GetBodyRaw(inst) != tc.body || !reflect.DeepEqual(GetBodyParsed(inst), parsed) || !reflect.DeepEqual(GetBodyParsedFlattened(inst), want) || calls != 1 {
+				if ctx.BodyRaw == nil || *ctx.BodyRaw != tc.body {
+					t.Fatal("expected the original request body in the cache")
+				}
+				if !reflect.DeepEqual(GetBodyParsed(inst), parsed) || !reflect.DeepEqual(GetBodyParsedFlattened(inst), want) || calls != 1 {
 					t.Fatalf("inconsistent cached body or callback count %d", calls)
 				}
 				UnloadForUnitTests()

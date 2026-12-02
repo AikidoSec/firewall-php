@@ -155,11 +155,6 @@ func GetUrl(instance *instance.RequestProcessorInstance) string {
 	return GetFromCache(instance, ContextSetUrl, &ctx.URL)
 }
 
-func GetBodyRaw(instance *instance.RequestProcessorInstance) string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetBodyRaw, &ctx.BodyRaw)
-}
-
 func GetParsedRoute(instance *instance.RequestProcessorInstance) string {
 	ctx := GetContext(instance)
 	return GetFromCache(instance, ContextSetParsedRoute, &ctx.RouteParsed)
