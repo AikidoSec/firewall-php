@@ -36,7 +36,6 @@ bool collect_api_schema;
 bool sse;
 bool trust_proxy;
 bool localhost_allowed_by_default;
-bool uses_symfony_http_foundation; // If true, method override is supported using X-HTTP-METHOD-OVERRIDE or _method query param
 unsigned int report_stats_interval_to_agent; // Report once every X requests the collected stats to Agent
 // The checkedAutoBlock module global variable is used to check if auto_block_request function
 // has already been called, in order to avoid multiple calls to this function.
@@ -90,6 +89,7 @@ RequestProcessorInstance requestProcessorInstance;
 Action action;
 PhpLifecycle phpLifecycle;
 std::unordered_map<std::string, std::unordered_map<std::string, std::string>> dotEnvCache;
+std::unordered_map<std::string, bool> symfonyHttpFoundationCache;
 ZEND_END_MODULE_GLOBALS(aikido)
 
 ZEND_EXTERN_MODULE_GLOBALS(aikido)

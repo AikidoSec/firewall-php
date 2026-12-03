@@ -1,0 +1,13 @@
+{
+    "success": true,
+    "serviceId": 1,
+    "heartbeatIntervalInMS": 600000,
+    "endpoints": [
+        {
+            "method": "PATCH",
+            "route": "/",
+            "allowedIPAddresses": ["127.0.0.1", "::1"]
+        }
+    ],
+    "receivedAnyStats": true
+}

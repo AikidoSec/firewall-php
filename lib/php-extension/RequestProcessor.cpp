@@ -95,7 +95,6 @@ std::string RequestProcessor::GetInitData(const std::string& userProvidedToken) 
     // loaded above from the environment (see HandleSetToken.cpp).
     AIKIDO_GLOBAL(endpoint) = GetGuardEndpointWithAllGetters(globalToken);
     unordered_map<std::string, std::string> packages = GetPackages();
-    AIKIDO_GLOBAL(uses_symfony_http_foundation) = packages.find("symfony/http-foundation") != packages.end();
     json initData = {
         {"token", globalToken},
         {"platform_name", AIKIDO_GLOBAL(sapi_name)},
