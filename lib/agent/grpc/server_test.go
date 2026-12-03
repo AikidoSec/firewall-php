@@ -20,9 +20,27 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
+
+func TestMissingRegistrationStatus(t *testing.T) {
+	log.Init()
+	t.Cleanup(log.Uninit)
+	key := ServerKey{Token: "AIK_RECOVERY", ServerPID: 42}
+	req := &protos.CloudConfigUpdatedAt{Token: key.Token, ServerPid: key.ServerPID}
+	handler := &GrpcServer{}
+	_, err := handler.GetCloudConfig(t.Context(), req)
+	require.Equal(t, codes.NotFound, status.Code(err))
+
+	globals.CreateServer(key)
+	t.Cleanup(func() { globals.DeleteServer(key) })
+	reply, err := handler.GetCloudConfig(t.Context(), req)
+	require.NoError(t, err)
+	require.True(t, proto.Equal(&protos.CloudConfig{}, reply))
+}
 
 func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 	log.Init()
@@ -204,9 +222,15 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	config, err := protos.NewAikidoClient(connection).GetCloudConfig(ctx, &protos.CloudConfigUpdatedAt{
+	client := protos.NewAikidoClient(connection)
+	config, err := client.GetCloudConfig(ctx, &protos.CloudConfigUpdatedAt{
 		Token: key.Token, ServerPid: key.ServerPID,
 	})
 	require.NoError(t, err)
 	require.True(t, proto.Equal(expected, config), "the complete cloud config must reach the worker")
+	unchanged, err := client.GetCloudConfig(ctx, &protos.CloudConfigUpdatedAt{
+		Token: key.Token, ServerPid: key.ServerPID, ConfigUpdatedAt: config.GetConfigUpdatedAt(),
+	})
+	require.NoError(t, err)
+	require.True(t, proto.Equal(&protos.CloudConfig{}, unchanged))
 }

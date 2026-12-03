@@ -12,10 +12,7 @@ import (
 	"time"
 )
 
-var (
-	stopChan          chan struct{}
-	cloudConfigTicker = time.NewTicker(1 * time.Minute)
-)
+var stopChan chan struct{}
 
 func buildIpList(cloudIpList map[string]*protos.IpList) map[string]IpList {
 	ipList := map[string]IpList{}
@@ -92,9 +89,11 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 	defer server.CloudConfigMutex.Unlock()
 
 	if cloudConfigFromAgent.ConfigUpdatedAt <= server.CloudConfig.ConfigUpdatedAt {
+		log.Debugf(nil, "Cloud config not updated for server \"AIK_RUNTIME_***%s\"", utils.AnonymizeToken(server.AikidoConfig.Token))
 		return
 	}
 
+	log.Debugf(nil, "Got cloud config for server \"AIK_RUNTIME_***%s\"!", utils.AnonymizeToken(server.AikidoConfig.Token))
 	server.CloudConfig.ConfigUpdatedAt = cloudConfigFromAgent.ConfigUpdatedAt
 
 	server.CloudConfig.Endpoints = map[EndpointKey]EndpointData{}
@@ -148,15 +147,17 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 }
 
 func StartCloudConfigRoutine() {
-	stopChan = make(chan struct{})
+	done := make(chan struct{})
+	stopChan = done
 
 	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
 		for {
 			select {
-			case <-cloudConfigTicker.C:
-				GetCloudConfigForAllServers(10 * time.Second)
-			case <-stopChan:
-				cloudConfigTicker.Stop()
+			case <-ticker.C:
+				RefreshCloudConfigForAllServers(10 * time.Second)
+			case <-done:
 				return
 			}
 		}

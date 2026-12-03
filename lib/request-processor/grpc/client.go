@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"main/globals"
 	"main/instance"
@@ -14,7 +15,9 @@ import (
 	"main/ipc/protos"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 )
 
 const maxMessageSize = 100 * 1024 * 1024
@@ -177,10 +180,9 @@ func OnRequestShutdown(params RequestShutdownParams) {
 	log.Debugf(nil, "Request metadata sent via socket (%v %v %v)", params.Method, params.Route, params.StatusCode)
 }
 
-/* Get latest cloud config from Aikido Agent via gRPC */
-func GetCloudConfig(server *ServerData, timeout time.Duration) {
+func RefreshCloudConfig(server *ServerData, timeout time.Duration) error {
 	if client == nil {
-		return
+		return errors.New("agent client is not initialized")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -194,21 +196,19 @@ func GetCloudConfig(server *ServerData, timeout time.Duration) {
 
 	if err != nil {
 		log.Debugf(nil, "Could not get cloud config for server \"AIK_RUNTIME_***%s\": %v", utils.AnonymizeToken(server.AikidoConfig.Token), err)
-		return
+		return err
 	}
 
-	if cloudConfig == nil {
-		log.Debugf(nil, "Cloud config not updated for server \"AIK_RUNTIME_***%s\"", utils.AnonymizeToken(server.AikidoConfig.Token))
-		return
-	}
-
-	log.Debugf(nil, "Got cloud config for server \"AIK_RUNTIME_***%s\"!", utils.AnonymizeToken(server.AikidoConfig.Token))
 	setCloudConfig(server, cloudConfig)
+	return nil
 }
 
-func GetCloudConfigForAllServers(timeout time.Duration) {
+func RefreshCloudConfigForAllServers(timeout time.Duration) {
 	for _, server := range globals.GetServers() {
-		GetCloudConfig(server, timeout)
+		err := RefreshCloudConfig(server, timeout)
+		if err != nil && status.Code(err) == codes.NotFound {
+			SendAikidoConfig(server)
+		}
 	}
 }
 

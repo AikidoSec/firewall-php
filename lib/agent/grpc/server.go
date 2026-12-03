@@ -97,13 +97,13 @@ func (s *GrpcServer) GetCloudConfig(ctx context.Context, req *protos.CloudConfig
 	server := globals.GetServer(ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()})
 	if server == nil {
 		log.Warnf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" not found, returning nil", utils.AnonymizeToken(req.GetToken()))
-		return nil, status.Errorf(codes.Canceled, "Server not found")
+		return nil, status.Error(codes.NotFound, "Server not found")
 	}
 
 	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
 	cloudConfig := getCloudConfig(server, req.GetConfigUpdatedAt())
 	if cloudConfig == nil {
-		return nil, status.Errorf(codes.Canceled, "CloudConfig was not updated")
+		return &protos.CloudConfig{}, nil
 	}
 	log.Debugf(server.Logger, "Returning cloud config update for server \"AIK_RUNTIME_***%s\"!", utils.AnonymizeToken(req.GetToken()))
 	return cloudConfig, nil

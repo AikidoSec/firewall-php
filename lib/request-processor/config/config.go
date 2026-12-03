@@ -55,7 +55,7 @@ func ReloadAikidoConfig(instance *instance.RequestProcessorInstance, conf *Aikid
 }
 
 func initializeServer(server *ServerData) {
-	// Release the lock before GetCloudConfig because network calls can block.
+	// Release the initialization lock before waiting for a cloud config refresh.
 	func() {
 		server.ServerInitMutex.Lock()
 		defer server.ServerInitMutex.Unlock()
@@ -66,7 +66,7 @@ func initializeServer(server *ServerData) {
 			server.ServerInitialized = true
 		}
 	}()
-	grpc.GetCloudConfig(server, 5*time.Second)
+	grpc.RefreshCloudConfig(server, 5*time.Second)
 }
 
 func Init(platformName string, serverPID int32) {
