@@ -55,7 +55,7 @@ func ReloadAikidoConfig(instance *instance.RequestProcessorInstance, conf *Aikid
 }
 
 func initializeServer(server *ServerData) {
-	// Release the initialization lock before waiting for a cloud config refresh.
+	// A slow config poll must not block other requests initializing the same site.
 	func() {
 		server.ServerInitMutex.Lock()
 		defer server.ServerInitMutex.Unlock()
