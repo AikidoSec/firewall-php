@@ -20,17 +20,23 @@ import (
 
 type registrationClient struct {
 	protos.AikidoClient
-	pollErr      error
-	configs      []*protos.Config
-	packageCalls int
+	pollErr         error
+	successfulPolls int
+	configs         []*protos.Config
+	packageCalls    int
 }
 
 func (c *registrationClient) GetCloudConfig(context.Context, *protos.CloudConfigUpdatedAt, ...grpc.CallOption) (*protos.CloudConfig, error) {
-	return &protos.CloudConfig{}, c.pollErr
+	if c.pollErr != nil {
+		return nil, c.pollErr
+	}
+	c.successfulPolls++
+	return &protos.CloudConfig{}, nil
 }
 
 func (c *registrationClient) OnConfig(_ context.Context, req *protos.Config, _ ...grpc.CallOption) (*protos.Empty, error) {
 	c.configs = append(c.configs, req)
+	c.pollErr = nil
 	return &protos.Empty{}, nil
 }
 
@@ -41,6 +47,8 @@ func (c *registrationClient) OnPackages(context.Context, *protos.Packages, ...gr
 
 func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	previousClient := client
+	agent := &registrationClient{}
+	client = agent
 	t.Cleanup(func() { client = previousClient })
 	previousEnv := globals.EnvironmentConfig
 	globals.EnvironmentConfig.ServerPID = 42
@@ -53,35 +61,33 @@ func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	worker.CloudConfig.ConfigUpdatedAt = 42
 	worker.CloudConfig.Block = 1
 
-	for _, code := range []codes.Code{codes.OK, codes.Unavailable, codes.DeadlineExceeded, codes.Canceled, codes.NotFound} {
-		t.Run(code.String(), func(t *testing.T) {
-			agent := &registrationClient{pollErr: status.Error(code, "config poll")}
-			client = agent
-
-			require.ErrorIs(t, RefreshCloudConfig(worker, time.Second), agent.pollErr)
-			require.Empty(t, agent.configs)
-
-			synctest.Test(t, func(t *testing.T) {
-				StartCloudConfigRoutine()
-				defer stopCloudConfigRoutine()
-				time.Sleep(time.Minute)
-				synctest.Wait()
-			})
-
-			require.EqualValues(t, 42, worker.CloudConfig.ConfigUpdatedAt)
-			require.Equal(t, 1, worker.CloudConfig.Block)
-			require.Zero(t, agent.packageCalls)
-			if code != codes.NotFound {
-				require.Empty(t, agent.configs)
-				return
-			}
-			require.Len(t, agent.configs, 1)
-			require.Equal(t, config.Token, agent.configs[0].Token)
-			require.Equal(t, config.PlatformName, agent.configs[0].PlatformName)
-			require.Equal(t, globals.EnvironmentConfig.ServerPID, agent.configs[0].ServerPid)
-			require.Equal(t, globals.EnvironmentConfig.RequestProcessorPID, agent.configs[0].RequestProcessorPid)
-		})
+	for _, code := range []codes.Code{codes.OK, codes.Canceled, codes.DeadlineExceeded, codes.Unavailable} {
+		agent.pollErr = status.Error(code, "config poll")
+		RefreshCloudConfigForAllServers(time.Second)
 	}
+	require.Empty(t, agent.configs)
+	require.Equal(t, 1, agent.successfulPolls)
+
+	agent.pollErr = status.Error(codes.NotFound, "server not found")
+	require.ErrorIs(t, RefreshCloudConfig(worker, time.Second), agent.pollErr)
+	require.Empty(t, agent.configs)
+
+	synctest.Test(t, func(t *testing.T) {
+		StartCloudConfigRoutine()
+		defer stopCloudConfigRoutine()
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+	})
+
+	require.Len(t, agent.configs, 1)
+	require.Equal(t, config.Token, agent.configs[0].Token)
+	require.Equal(t, config.PlatformName, agent.configs[0].PlatformName)
+	require.Equal(t, globals.EnvironmentConfig.ServerPID, agent.configs[0].ServerPid)
+	require.Equal(t, globals.EnvironmentConfig.RequestProcessorPID, agent.configs[0].RequestProcessorPid)
+	require.Equal(t, 2, agent.successfulPolls)
+	require.EqualValues(t, 42, worker.CloudConfig.ConfigUpdatedAt)
+	require.Equal(t, 1, worker.CloudConfig.Block)
+	require.Zero(t, agent.packageCalls)
 }
 
 type largeCloudConfigServer struct {
