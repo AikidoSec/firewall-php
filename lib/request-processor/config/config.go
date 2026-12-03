@@ -61,8 +61,7 @@ func initializeServer(server *ServerData) {
 		defer server.ServerInitMutex.Unlock()
 
 		if !server.ServerInitialized {
-			grpc.SendAikidoConfig(server)
-			grpc.OnPackages(server, server.AikidoConfig.Packages)
+			grpc.RegisterServer(server)
 			server.ServerInitialized = true
 		}
 	}()

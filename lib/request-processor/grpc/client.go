@@ -55,8 +55,13 @@ func Uninit() {
 	}
 }
 
+func RegisterServer(server *ServerData) {
+	sendAikidoConfig(server)
+	sendPackages(server)
+}
+
 /* Send Aikido Config to Aikido Agent via gRPC */
-func SendAikidoConfig(server *ServerData) {
+func sendAikidoConfig(server *ServerData) {
 	if client == nil {
 		return
 	}
@@ -110,7 +115,7 @@ func OnDomain(server *ServerData, token string, domain string, port uint32) {
 }
 
 /* Send packages to Aikido Agent via gRPC */
-func OnPackages(server *ServerData, packages map[string]string) {
+func sendPackages(server *ServerData) {
 	if client == nil {
 		return
 	}
@@ -118,6 +123,7 @@ func OnPackages(server *ServerData, packages map[string]string) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
+	packages := server.AikidoConfig.Packages
 	_, err := client.OnPackages(ctx, &protos.Packages{Token: server.AikidoConfig.Token, ServerPid: globals.EnvironmentConfig.ServerPID, Packages: packages})
 	if err != nil {
 		log.Warnf(nil, "Could not send packages %v: %v", packages, err)
@@ -207,8 +213,7 @@ func RefreshCloudConfigForAllServers(timeout time.Duration) {
 	for _, server := range globals.GetServers() {
 		err := RefreshCloudConfig(server, timeout)
 		if err != nil && status.Code(err) == codes.NotFound {
-			SendAikidoConfig(server)
-			OnPackages(server, server.AikidoConfig.Packages)
+			RegisterServer(server)
 		}
 	}
 }
