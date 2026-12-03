@@ -92,7 +92,7 @@ func mergeTypes(first *protos.DataSchema, second *protos.DataSchema) *protos.Dat
 	// Cannot merge arrays and objects or primitives with non-primitives
 	if !onlyContainsPrimitiveTypes(first.Type) || !onlyContainsPrimitiveTypes(second.Type) {
 		// Prefer non-null type
-		if first.Type[0] == "null" {
+		if len(first.Type) == 0 || first.Type[0] == "null" {
 			return second
 		}
 		return first
