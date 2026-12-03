@@ -56,12 +56,12 @@ func Uninit() {
 }
 
 func RegisterServer(server *ServerData) {
-	sendAikidoConfig(server)
-	sendPackages(server)
+	SendAikidoConfig(server)
+	OnPackages(server, server.AikidoConfig.Packages)
 }
 
 /* Send Aikido Config to Aikido Agent via gRPC */
-func sendAikidoConfig(server *ServerData) {
+func SendAikidoConfig(server *ServerData) {
 	if client == nil {
 		return
 	}
@@ -115,7 +115,7 @@ func OnDomain(server *ServerData, token string, domain string, port uint32) {
 }
 
 /* Send packages to Aikido Agent via gRPC */
-func sendPackages(server *ServerData) {
+func OnPackages(server *ServerData, packages map[string]string) {
 	if client == nil {
 		return
 	}
@@ -123,7 +123,6 @@ func sendPackages(server *ServerData) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	packages := server.AikidoConfig.Packages
 	_, err := client.OnPackages(ctx, &protos.Packages{Token: server.AikidoConfig.Token, ServerPid: globals.EnvironmentConfig.ServerPID, Packages: packages})
 	if err != nil {
 		log.Warnf(nil, "Could not send packages %v: %v", packages, err)
