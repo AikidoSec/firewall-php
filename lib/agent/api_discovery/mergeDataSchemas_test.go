@@ -103,6 +103,19 @@ func TestPreferNonNullType(t *testing.T) {
 	assert.Equal(expected1, MergeDataSchemas(schema2, schema1))
 }
 
+func TestMergeDataSchemasWithMissingType(t *testing.T) {
+	untyped := &protos.DataSchema{}
+	for _, typed := range []*protos.DataSchema{
+		GetDataSchema(map[string]interface{}{"name": "example"}, 0),
+		GetDataSchema([]string{"example"}, 0),
+	} {
+		t.Run(typed.Type[0], func(t *testing.T) {
+			assert.Equal(t, typed, MergeDataSchemas(untyped, typed))
+			assert.Equal(t, typed, MergeDataSchemas(typed, untyped))
+		})
+	}
+}
+
 func TestEmptyArray(t *testing.T) {
 	assert := assert.New(t)
 
