@@ -129,7 +129,7 @@ func ParseBody(body string) map[string]interface{} {
 	trimmedBody := strings.TrimSpace(body)
 	if strings.HasPrefix(trimmedBody, "[") || strings.HasPrefix(trimmedBody, "{") {
 		var jsonBody interface{}
-		err := helpers.ParseJSON([]byte(trimmedBody), &jsonBody)
+		err := helpers.ParseJSON(strings.NewReader(trimmedBody), &jsonBody)
 		if err == nil {
 			if array, ok := jsonBody.([]interface{}); ok {
 				return map[string]interface{}{"array": array}
@@ -146,7 +146,7 @@ func ParseBody(body string) map[string]interface{} {
 
 func ParseQuery(query string) map[string]interface{} {
 	jsonQuery := map[string]interface{}{}
-	err := helpers.ParseJSON([]byte(query), &jsonQuery)
+	err := helpers.ParseJSON(strings.NewReader(query), &jsonQuery)
 	if err == nil {
 		return jsonQuery
 	}
@@ -159,7 +159,7 @@ func ParseCookies(cookies string) map[string]interface{} {
 
 func ParseHeaders(headers string) map[string]interface{} {
 	j := map[string]interface{}{}
-	err := helpers.ParseJSON([]byte(headers), &j)
+	err := helpers.ParseJSON(strings.NewReader(headers), &j)
 	if err != nil {
 		return map[string]interface{}{}
 	}

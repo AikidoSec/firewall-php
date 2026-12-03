@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"strings"
@@ -30,7 +31,7 @@ func tryDecodeAsJWT(jwt string) JWTDecodeResult {
 	}
 
 	var object interface{}
-	err = ParseJSON(payload, &object)
+	err = ParseJSON(bytes.NewReader(payload), &object)
 
 	if err != nil {
 		return JWTDecodeResult{JWT: false}

@@ -1,14 +1,13 @@
 package helpers
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 )
 
-func ParseJSON(data []byte, v any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
+func ParseJSON(r io.Reader, v any) error {
+	dec := json.NewDecoder(r)
 	dec.UseNumber() // unmarshal a number into an interface{} as a [Number] instead of as a float64
 	// decode first value
 	if err := dec.Decode(v); err != nil {

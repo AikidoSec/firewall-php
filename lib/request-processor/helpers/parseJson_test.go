@@ -3,6 +3,7 @@ package helpers
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -44,7 +45,7 @@ func TestParseJSON(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			var result map[string]interface{}
-			err := ParseJSON([]byte(tc.input), &result)
+			err := ParseJSON(strings.NewReader(tc.input), &result)
 			if err != nil {
 				if tc.expectedError.Error() != err.Error() {
 					t.Errorf("Expected error %v, got %v", tc.expectedError, err)
