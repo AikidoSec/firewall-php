@@ -94,6 +94,7 @@ std::string RequestProcessor::GetInitData(const std::string& userProvidedToken) 
     // Recompute using the final token, since \aikido\set_token() can override the token
     // loaded above from the environment (see HandleSetToken.cpp).
     AIKIDO_GLOBAL(endpoint) = GetGuardEndpointWithAllGetters(globalToken);
+    AIKIDO_GLOBAL(config_endpoint) = GetRealtimeEndpointWithAllGetters(globalToken);
     unordered_map<std::string, std::string> packages = GetPackages();
     json initData = {
         {"token", globalToken},
