@@ -12,7 +12,10 @@ import (
 	"time"
 )
 
-var cloudConfigStop chan struct{}
+var (
+	cloudConfigStop   chan struct{}
+	cloudConfigTicker *time.Ticker
+)
 
 func buildIpList(cloudIpList map[string]*protos.IpList) map[string]IpList {
 	ipList := map[string]IpList{}
@@ -147,25 +150,29 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 }
 
 func StartCloudConfigRoutine() {
+	if cloudConfigStop != nil {
+		return
+	}
 	cloudConfigStop = make(chan struct{})
+	cloudConfigTicker = time.NewTicker(time.Minute)
 
-	go func(stop <-chan struct{}) {
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
+	go func(stop <-chan struct{}, ticks <-chan time.Time) {
 		for {
 			select {
-			case <-ticker.C:
+			case <-ticks:
 				RefreshCloudConfigForAllServers(10 * time.Second)
 			case <-stop:
 				return
 			}
 		}
-	}(cloudConfigStop)
+	}(cloudConfigStop, cloudConfigTicker.C)
 }
 
 func stopCloudConfigRoutine() {
 	if cloudConfigStop != nil {
+		cloudConfigTicker.Stop()
 		close(cloudConfigStop)
+		cloudConfigTicker = nil
 		cloudConfigStop = nil
 	}
 }
