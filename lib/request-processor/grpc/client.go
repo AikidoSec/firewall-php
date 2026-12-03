@@ -208,6 +208,7 @@ func RefreshCloudConfigForAllServers(timeout time.Duration) {
 		err := RefreshCloudConfig(server, timeout)
 		if err != nil && status.Code(err) == codes.NotFound {
 			SendAikidoConfig(server)
+			OnPackages(server, server.AikidoConfig.Packages)
 		}
 	}
 }

@@ -23,7 +23,7 @@ type registrationClient struct {
 	pollErr         error
 	successfulPolls int
 	configs         []*protos.Config
-	packageCalls    int
+	packages        []*protos.Packages
 }
 
 func (c *registrationClient) GetCloudConfig(context.Context, *protos.CloudConfigUpdatedAt, ...grpc.CallOption) (*protos.CloudConfig, error) {
@@ -40,8 +40,8 @@ func (c *registrationClient) OnConfig(_ context.Context, req *protos.Config, _ .
 	return &protos.Empty{}, nil
 }
 
-func (c *registrationClient) OnPackages(context.Context, *protos.Packages, ...grpc.CallOption) (*protos.Empty, error) {
-	c.packageCalls++
+func (c *registrationClient) OnPackages(_ context.Context, req *protos.Packages, _ ...grpc.CallOption) (*protos.Empty, error) {
+	c.packages = append(c.packages, req)
 	return &protos.Empty{}, nil
 }
 
@@ -71,11 +71,15 @@ func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	agent.pollErr = status.Error(codes.NotFound, "server not found")
 	require.ErrorIs(t, RefreshCloudConfig(worker, time.Second), agent.pollErr)
 	require.Empty(t, agent.configs)
+	require.Empty(t, agent.packages)
 
 	synctest.Test(t, func(t *testing.T) {
 		StartCloudConfigRoutine()
 		defer stopCloudConfigRoutine()
-		time.Sleep(2 * time.Minute)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		require.Len(t, agent.packages, 1)
+		time.Sleep(time.Minute)
 		synctest.Wait()
 	})
 
@@ -87,7 +91,10 @@ func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	require.Equal(t, 2, agent.successfulPolls)
 	require.EqualValues(t, 42, worker.CloudConfig.ConfigUpdatedAt)
 	require.Equal(t, 1, worker.CloudConfig.Block)
-	require.Zero(t, agent.packageCalls)
+	require.Len(t, agent.packages, 1)
+	require.Equal(t, config.Token, agent.packages[0].Token)
+	require.Equal(t, globals.EnvironmentConfig.ServerPID, agent.packages[0].ServerPid)
+	require.Equal(t, config.Packages, agent.packages[0].Packages)
 }
 
 type largeCloudConfigServer struct {
