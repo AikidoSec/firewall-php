@@ -10,6 +10,10 @@ import (
 )
 
 func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, filename string, operation string, checkPathStart bool) *utils.InterceptorResult {
+	if !isPathTraversalCandidate(filename) {
+		return nil
+	}
+
 	trimmedFilename := helpers.TrimInvisible(filename)
 	sanitizedPath := SanitizePath(trimmedFilename)
 
