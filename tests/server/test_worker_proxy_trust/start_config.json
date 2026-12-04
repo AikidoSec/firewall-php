@@ -1,0 +1,13 @@
+{
+    "success": true,
+    "serviceId": 1,
+    "heartbeatIntervalInMS": 600000,
+    "endpoints": [
+        {
+            "method": "GET",
+            "route": "/",
+            "allowedIPAddresses": ["0.0.0.0/0", "::/0"]
+        }
+    ],
+    "receivedAnyStats": true
+}

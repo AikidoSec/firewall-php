@@ -4,20 +4,17 @@ import (
 	. "main/aikido_types"
 	"main/context"
 	"main/instance"
+	"strconv"
 	"testing"
 )
 
 func setupTestContext(serverURL string, trustProxy bool) (*instance.RequestProcessorInstance, func()) {
-	// Setup a mock server with trust proxy setting
-	testServer := &ServerData{
-		AikidoConfig: AikidoConfigData{
-			TrustProxy: trustProxy,
-		},
-	}
+	testServer := &ServerData{}
 
 	// Use the proper test context loader - it returns the mock instance with threadID set
 	testInst := context.LoadForUnitTests(map[string]string{
-		"url": serverURL,
+		"url":        serverURL,
+		"trustProxy": strconv.FormatBool(trustProxy),
 	})
 
 	// Set the server on the instance
@@ -170,5 +167,18 @@ func TestIsRequestToItself_ReturnsFalseIfTrustProxyIsFalse(t *testing.T) {
 				t.Errorf("Expected false when trust proxy is disabled for %s, got %v", tt.description, result)
 			}
 		})
+	}
+}
+
+func TestIsRequestToItselfUsesCurrentRequestProxyTrust(t *testing.T) {
+	requestInstance, cleanup := setupTestContext("http://aikido.dev:4000", true)
+	defer cleanup()
+
+	for _, trustProxy := range []bool{true, false, true} {
+		context.TestContext["trustProxy"] = strconv.FormatBool(trustProxy)
+		context.Clear(requestInstance)
+		if got := IsRequestToItself(requestInstance, "aikido.dev", 4000); got != trustProxy {
+			t.Fatalf("trust proxy %v: request to itself = %v", trustProxy, got)
+		}
 	}
 }

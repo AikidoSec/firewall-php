@@ -62,6 +62,8 @@ enum CALLBACK_ID {
 
     MODULE,
 
+    CONTEXT_TRUST_PROXY,
+
     MAX_CALLBACK_ID
 };
 

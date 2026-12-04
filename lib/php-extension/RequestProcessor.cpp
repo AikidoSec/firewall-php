@@ -103,7 +103,6 @@ std::string RequestProcessor::GetInitData(const std::string& userProvidedToken) 
         {"config_endpoint", AIKIDO_GLOBAL(config_endpoint)},
         {"log_level", AIKIDO_GLOBAL(log_level_str)},
         {"blocking", AIKIDO_GLOBAL(blocking)},
-        {"trust_proxy", AIKIDO_GLOBAL(trust_proxy)},
         {"disk_logs", AIKIDO_GLOBAL(disk_logs)},
         {"localhost_allowed_by_default", AIKIDO_GLOBAL(localhost_allowed_by_default)},
         {"collect_api_schema", AIKIDO_GLOBAL(collect_api_schema)},
