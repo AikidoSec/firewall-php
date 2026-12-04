@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const workerConfigPollInterval = 15 * time.Second
+
 var (
 	cloudConfigStop   chan struct{}
 	cloudConfigTicker *time.Ticker
@@ -154,7 +156,7 @@ func StartCloudConfigRoutine() {
 		return
 	}
 	cloudConfigStop = make(chan struct{})
-	cloudConfigTicker = time.NewTicker(time.Minute)
+	cloudConfigTicker = time.NewTicker(workerConfigPollInterval)
 
 	go func(stop <-chan struct{}, ticks <-chan time.Time) {
 		for {

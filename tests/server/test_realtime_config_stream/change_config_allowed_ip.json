@@ -18,7 +18,7 @@
             }
         }
     ],
-    "blockedUserIds": [],
+    "blockedUserIds": ["config-stream-user"],
     "allowedIPAddresses": [],
     "receivedAnyStats": true,
     "block": true
