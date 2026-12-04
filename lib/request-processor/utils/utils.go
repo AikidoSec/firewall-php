@@ -262,11 +262,8 @@ func getClientIpFromHeader(value string) string {
 	return ""
 }
 
-func GetIpFromRequest(server *ServerData, remoteAddress string, clientIpHeader string) string {
-	if server == nil {
-		return ""
-	}
-	if clientIpHeader != "" && server.AikidoConfig.TrustProxy {
+func GetIpFromRequest(trustProxy bool, remoteAddress string, clientIpHeader string) string {
+	if clientIpHeader != "" && trustProxy {
 		ip := getClientIpFromHeader(clientIpHeader)
 		if isIP(ip) {
 			return ip

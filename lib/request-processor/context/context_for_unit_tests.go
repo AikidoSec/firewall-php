@@ -18,6 +18,8 @@ func UnitTestsCallback(instance *instance.RequestProcessorInstance, context_id i
 	switch context_id {
 	case C.CONTEXT_REMOTE_ADDRESS:
 		return TestContext["remoteAddress"]
+	case C.CONTEXT_TRUST_PROXY:
+		return TestContext["trustProxy"]
 	case C.CONTEXT_HTTPS:
 		return TestContext["https"]
 	case C.CONTEXT_METHOD:
