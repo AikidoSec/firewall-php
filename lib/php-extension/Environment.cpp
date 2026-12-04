@@ -1,5 +1,8 @@
 #include "Includes.h"
 
+#include <climits>
+#include <cstdlib>
+
 // Minimum value to use for reporting once every X requests the collected stats to Agent
 // As the report_stats_interval_to_agent is configurable, this define is used to ensure that the configured interval is NEVER less that 50 requests
 #define MIN_REPORT_STATS_INTERVAL_TO_AGENT 50
@@ -245,6 +248,17 @@ unsigned int GetEnvNumber(const std::vector<EnvGetterFn>& envGetters, const std:
     return default_value;
 }
 
+static int GetMaxBodyBytes(const std::vector<EnvGetterFn>& envGetters) {
+    constexpr int bytesPerMiB = 1024 * 1024;
+    const std::string value = GetEnvVariable(envGetters, "AIKIDO_MAX_BODY_SIZE_MB");
+    char* end;
+    const long mib = std::strtol(value.c_str(), &end, 10);
+    if (end != value.c_str() + value.size() || mib <= 0 || mib > INT_MAX / bytesPerMiB) {
+        return 20 * bytesPerMiB;
+    }
+    return static_cast<int>(mib) * bytesPerMiB;
+}
+
 /* Uses AIKIDO_ENDPOINT if set, otherwise picks the guard endpoint for the region encoded in the token */
 std::string GetGuardEndpoint(const std::vector<EnvGetterFn>& envGetters, const std::string& token) {
     std::string configuredEndpoint = GetEnvVariable(envGetters, "AIKIDO_ENDPOINT");
@@ -275,6 +289,7 @@ void LoadEnvironmentFromGetters(const std::vector<EnvGetterFn>& envGetters) {
     AIKIDO_GLOBAL(sse) = GetEnvBool(envGetters, "AIKIDO_FEATURE_SSE", false);
     AIKIDO_GLOBAL(localhost_allowed_by_default) = GetEnvBool(envGetters, "AIKIDO_LOCALHOST_ALLOWED_BY_DEFAULT", true);
     AIKIDO_GLOBAL(trust_proxy) = GetEnvBool(envGetters, "AIKIDO_TRUST_PROXY", true);
+    AIKIDO_GLOBAL(max_body_bytes) = GetMaxBodyBytes(envGetters);
     AIKIDO_GLOBAL(client_ip_header) = GetEnvString(envGetters, "AIKIDO_CLIENT_IP_HEADER", "x-forwarded-for");
     AIKIDO_GLOBAL(disk_logs) = GetEnvBool(envGetters, "AIKIDO_DISK_LOGS", false);
     AIKIDO_GLOBAL(sapi_name) = sapi_module.name;

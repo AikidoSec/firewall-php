@@ -1,5 +1,6 @@
 #include "Includes.h"
 
+#include <algorithm>
 #include <memory>
 
 #define GET_SERVER_VAR() \
@@ -109,6 +110,11 @@ std::string Server::GetPost() {
 }
 
 std::string Server::GetBody() {
+    const int maxBodyBytes = AIKIDO_GLOBAL(max_body_bytes);
+    if (SG(read_post_bytes) >= maxBodyBytes) {
+        return "";
+    }
+
     // for application/x-www-form-urlencoded or multipart/form-data, _POST is used
     if(!strncasecmp(GetVar("CONTENT_TYPE").c_str(), "application/x-www-form-urlencoded", strlen("application/x-www-form-urlencoded"))
      || !strncasecmp(GetVar("CONTENT_TYPE").c_str(), "multipart/form-data", strlen("multipart/form-data"))) {
@@ -123,12 +129,17 @@ std::string Server::GetBody() {
     }
 
     std::string result;
+    result.reserve(SG(read_post_bytes));
     char buffer[8192];
-    ssize_t count;
-    while ((count = php_stream_read(stream.get(), buffer, sizeof(buffer))) > 0) {
+    while (result.size() < maxBodyBytes) {
+        const size_t remaining = maxBodyBytes - result.size();
+        const ssize_t count = php_stream_read(stream.get(), buffer, std::min(sizeof(buffer), remaining));
+        if (count <= 0) {
+            return result;
+        }
         result.append(buffer, static_cast<size_t>(count));
     }
-    return result;
+    return "";
 }
 
 /**
