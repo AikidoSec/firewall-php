@@ -117,7 +117,7 @@ std::string Server::GetBody() {
     }
 
     constexpr int maxRawBodyBytes = 50 * 1024 * 1024;
-    if (SG(read_post_bytes) > maxRawBodyBytes) {
+    if (SG(read_post_bytes) >= maxRawBodyBytes) {
         return "";
     }
 
@@ -139,11 +139,7 @@ std::string Server::GetBody() {
         }
         result.append(buffer, static_cast<size_t>(count));
     }
-    // At the limit, use PHP's end-of-body state to avoid reading another byte or inspecting a partial body.
-    if (!SG(post_read) || SG(read_post_bytes) != maxRawBodyBytes) {
-        return "";
-    }
-    return result;
+    return "";
 }
 
 /**
