@@ -110,15 +110,15 @@ std::string Server::GetPost() {
 }
 
 std::string Server::GetBody() {
+    constexpr int maxBodyBytes = 50 * 1024 * 1024;
+    if (SG(read_post_bytes) >= maxBodyBytes) {
+        return "";
+    }
+
     // for application/x-www-form-urlencoded or multipart/form-data, _POST is used
     if(!strncasecmp(GetVar("CONTENT_TYPE").c_str(), "application/x-www-form-urlencoded", strlen("application/x-www-form-urlencoded"))
      || !strncasecmp(GetVar("CONTENT_TYPE").c_str(), "multipart/form-data", strlen("multipart/form-data"))) {
         return this->GetPost();
-    }
-
-    constexpr int maxRawBodyBytes = 50 * 1024 * 1024;
-    if (SG(read_post_bytes) >= maxRawBodyBytes) {
-        return "";
     }
 
     auto closeStream = [](php_stream* stream) { php_stream_close(stream); };
@@ -131,8 +131,8 @@ std::string Server::GetBody() {
     std::string result;
     result.reserve(SG(read_post_bytes));
     char buffer[8192];
-    while (result.size() < maxRawBodyBytes) {
-        const size_t remaining = maxRawBodyBytes - result.size();
+    while (result.size() < maxBodyBytes) {
+        const size_t remaining = maxBodyBytes - result.size();
         const ssize_t count = php_stream_read(stream.get(), buffer, std::min(sizeof(buffer), remaining));
         if (count <= 0) {
             return result;
