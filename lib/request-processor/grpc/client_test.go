@@ -76,10 +76,10 @@ func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		StartCloudConfigRoutine()
 		defer stopCloudConfigRoutine()
-		time.Sleep(time.Minute)
+		time.Sleep(workerConfigPollInterval)
 		synctest.Wait()
 		require.Len(t, agent.packages, 1)
-		time.Sleep(time.Minute)
+		time.Sleep(workerConfigPollInterval)
 		synctest.Wait()
 	})
 
