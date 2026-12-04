@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	stopChan          chan struct{}
-	cloudConfigTicker = time.NewTicker(1 * time.Minute)
+	cloudConfigStop   chan struct{}
+	cloudConfigTicker *time.Ticker
 )
 
 func buildIpList(cloudIpList map[string]*protos.IpList) map[string]IpList {
@@ -143,29 +143,36 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 		server.CloudConfig.OutboundDomains[helpers.NormalizeHostname(domain.Hostname)] = domain.Block
 	}
 
+	log.Debugf(nil, "Applied cloud config revision %d for token ending in %q", server.CloudConfig.ConfigUpdatedAt, utils.AnonymizeToken(server.AikidoConfig.Token))
+
 	// Force garbage collection to ensure that the IP blocklists temporary memory is released ASAP
 	runtime.GC()
 }
 
 func StartCloudConfigRoutine() {
-	stopChan = make(chan struct{})
+	if cloudConfigStop != nil {
+		return
+	}
+	cloudConfigStop = make(chan struct{})
+	cloudConfigTicker = time.NewTicker(time.Minute)
 
-	go func() {
+	go func(stop <-chan struct{}, ticks <-chan time.Time) {
 		for {
 			select {
-			case <-cloudConfigTicker.C:
-				GetCloudConfigForAllServers(10 * time.Second)
-			case <-stopChan:
-				cloudConfigTicker.Stop()
+			case <-ticks:
+				RefreshCloudConfigForAllServers(10 * time.Second)
+			case <-stop:
 				return
 			}
 		}
-	}()
+	}(cloudConfigStop, cloudConfigTicker.C)
 }
 
 func stopCloudConfigRoutine() {
-	if stopChan != nil {
-		close(stopChan)
-		stopChan = nil
+	if cloudConfigStop != nil {
+		cloudConfigTicker.Stop()
+		close(cloudConfigStop)
+		cloudConfigTicker = nil
+		cloudConfigStop = nil
 	}
 }
