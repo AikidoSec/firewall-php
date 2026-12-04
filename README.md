@@ -168,7 +168,6 @@ See [Reporting to Aikido](#reporting-to-your-aikido-security-dashboard) to learn
 
 ## Additional configuration
 
-- Your application still receives the **entire request body**, including uploaded files. By default, Zen skips body inspection for uploads of **20 MiB and above**. Set `AIKIDO_MAX_BODY_SIZE_MB` (1–2047 MiB) to change the inspection cutoff.
 - [Track custom events](./docs/track.md): trigger events that Playbooks can act on
 - [Configure trusted proxies and custom client IP headers](./docs/proxy.md)
 - [Configure Zen using environment variables for authentication, mode settings, debugging, and more](https://help.aikido.dev/doc/configuration-via-env-vars/docrSItUkeR9)
