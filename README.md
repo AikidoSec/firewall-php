@@ -168,7 +168,7 @@ See [Reporting to Aikido](#reporting-to-your-aikido-security-dashboard) to learn
 
 ## Additional configuration
 
-- Set `AIKIDO_MAX_BODY_SIZE_MB` to change the request body inspection limit (default **50 MiB**, valid range **1–2047 MiB**). At or above the limit, the PHP agent skips body inspection and the application can still receive the full upload.
+- Set `AIKIDO_MAX_BODY_SIZE_MB` to change the request body inspection limit (default **20 MiB**, valid range **1–2047 MiB**). At or above the limit, the PHP agent skips body inspection and the application can still receive the full upload.
 - [Track custom events](./docs/track.md): trigger events that Playbooks can act on
 - [Configure trusted proxies and custom client IP headers](./docs/proxy.md)
 - [Configure Zen using environment variables for authentication, mode settings, debugging, and more](https://help.aikido.dev/doc/configuration-via-env-vars/docrSItUkeR9)
