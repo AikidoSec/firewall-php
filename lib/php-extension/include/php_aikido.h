@@ -35,6 +35,7 @@ bool collect_api_schema;
 // When enabled, the Agent listens for cloud config updates over a Server-Sent Events stream, on top of polling.
 bool sse;
 bool trust_proxy;
+int max_body_bytes;
 bool localhost_allowed_by_default;
 unsigned int report_stats_interval_to_agent; // Report once every X requests the collected stats to Agent
 // The checkedAutoBlock module global variable is used to check if auto_block_request function

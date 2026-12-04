@@ -165,6 +165,7 @@ PHP_GINIT_FUNCTION(aikido) {
     aikido_globals->collect_api_schema = false;
     aikido_globals->sse = false;
     aikido_globals->trust_proxy = false;
+    aikido_globals->max_body_bytes = 0;
     aikido_globals->localhost_allowed_by_default = false;
     aikido_globals->report_stats_interval_to_agent = 0;
     aikido_globals->checkedAutoBlock = false;

@@ -110,7 +110,7 @@ std::string Server::GetPost() {
 }
 
 std::string Server::GetBody() {
-    constexpr int maxBodyBytes = 50 * 1024 * 1024;
+    const int maxBodyBytes = AIKIDO_GLOBAL(max_body_bytes);
     if (SG(read_post_bytes) >= maxBodyBytes) {
         return "";
     }
