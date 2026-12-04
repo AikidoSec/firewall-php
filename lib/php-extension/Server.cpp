@@ -1,5 +1,6 @@
 #include "Includes.h"
 
+#include <algorithm>
 #include <memory>
 
 #define GET_SERVER_VAR() \
@@ -115,6 +116,11 @@ std::string Server::GetBody() {
         return this->GetPost();
     }
 
+    constexpr int maxRawBodyBytes = 50 * 1024 * 1024;
+    if (SG(read_post_bytes) > maxRawBodyBytes) {
+        return "";
+    }
+
     auto closeStream = [](php_stream* stream) { php_stream_close(stream); };
     std::unique_ptr<php_stream, decltype(closeStream)> stream(
         php_stream_open_wrapper("php://input", "rb", REPORT_ERRORS, NULL), closeStream);
@@ -125,9 +131,17 @@ std::string Server::GetBody() {
     std::string result;
     result.reserve(SG(read_post_bytes));
     char buffer[8192];
-    ssize_t count;
-    while ((count = php_stream_read(stream.get(), buffer, sizeof(buffer))) > 0) {
+    while (result.size() < maxRawBodyBytes) {
+        const size_t remaining = maxRawBodyBytes - result.size();
+        const ssize_t count = php_stream_read(stream.get(), buffer, std::min(sizeof(buffer), remaining));
+        if (count <= 0) {
+            return result;
+        }
         result.append(buffer, static_cast<size_t>(count));
+    }
+    // At the limit, use PHP's end-of-body state to avoid reading another byte or inspecting a partial body.
+    if (!SG(post_read) || SG(read_post_bytes) != maxRawBodyBytes) {
+        return "";
     }
     return result;
 }
