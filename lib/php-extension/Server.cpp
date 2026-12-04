@@ -123,6 +123,7 @@ std::string Server::GetBody() {
     }
 
     std::string result;
+    result.reserve(SG(read_post_bytes));
     char buffer[8192];
     ssize_t count;
     while ((count = php_stream_read(stream.get(), buffer, sizeof(buffer))) > 0) {
