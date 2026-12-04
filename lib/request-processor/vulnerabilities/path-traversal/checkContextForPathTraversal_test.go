@@ -117,6 +117,25 @@ func TestSanitizePath(t *testing.T) {
 
 }
 
+func TestCheckContextForPathTraversal_DefersBodyIndexUntilNeeded(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"setting":"enabled"}`})
+	defer context.UnloadForUnitTests()
+	ctx := context.GetContext(instance)
+
+	CheckContextForPathTraversal(instance, "config/settings.json", "fopen", true)
+	if ctx.BodyParsedFlattened != nil {
+		t.Fatal("opening config/settings.json indexed the request body")
+	}
+
+	CheckContextForPathTraversal(instance, "/var/app/config/settings.json", "fopen", true)
+	if ctx.BodyParsedFlattened == nil {
+		t.Fatal("opening /var/app/config/settings.json did not index the request body")
+	}
+	if got := (*ctx.BodyParsedFlattened)["enabled"]; got != ".setting" {
+		t.Fatalf("expected enabled at .setting, got %q", got)
+	}
+}
+
 func TestCheckContextForPathTraversal_ManyCallsOnLargeBody(t *testing.T) {
 	instance := context.LoadForUnitTests(map[string]string{
 		"remoteAddress": "127.0.0.1",
