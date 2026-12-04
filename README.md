@@ -170,6 +170,7 @@ See [Reporting to Aikido](#reporting-to-your-aikido-security-dashboard) to learn
 
 - [Track custom events](./docs/track.md): trigger events that Playbooks can act on
 - [Configure trusted proxies and custom client IP headers](./docs/proxy.md)
+- [Configure the request body inspection limit](./docs/request-body-inspection.md)
 - [Configure Zen using environment variables for authentication, mode settings, debugging, and more](https://help.aikido.dev/doc/configuration-via-env-vars/docrSItUkeR9)
 
 ## Benchmarks
