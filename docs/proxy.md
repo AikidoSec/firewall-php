@@ -21,11 +21,11 @@ The `AIKIDO_TRUST_PROXY` environment variable controls whether Zen reads the IP 
 | `1`, `2`, … _(positive integer n)_ | Trust the header and use the _n_-th IP from the right (1 = rightmost). Use this when a fixed number of trusted proxies are in front of your server. Private IPs are not skipped.                                                                                                                                                                                                                    |
 
 > [!WARNING]
-> In the default mode (`true` or not set), Zen picks the rightmost **non-private** IP in the header. This only works if all proxies in front of your app communicate over private networks and use private IP addresses. If there is a proxy with a public IP in the chain (e.g. a CDN like Cloudflare in front of your load balancer), Zen will treat that proxy's IP as the client IP. In this case, use the CIDR or number-of-proxies mode below. If your server is directly exposed to the internet, set `AIKIDO_TRUST_PROXY=false`.
+> In the default mode (`true` or not set), Zen picks the rightmost **non-private** IP in the header. If that address belongs to a proxy, Zen will use the proxy's IP as the client's. Use CIDR ranges or a fixed hop count to skip public proxy addresses in the header.
 
 ## How the client IP is selected
 
-Each proxy appends the address it received the connection from to `x-forwarded-for`. Everything to the left of the last trusted proxy's entry can be spoofed by the client, so Zen scans from right to left and stops at the first IP that is not part of your own infrastructure.
+Proxies append the address they received the connection from to `x-forwarded-for`. Zen reads from right to left because clients can supply entries at the start of the header.
 
 ## Choosing a mode
 
@@ -35,11 +35,11 @@ You can use the following flowchart to determine which mode is appropriate for y
 flowchart TD
     A{"Can clients connect to your app<br/>directly, without a proxy?"}
     A -->|Yes| F["<code>AIKIDO_TRUST_PROXY=false</code>"]
-    A -->|No| B{"Do all proxies in front of your app communicate<br/>over private networks with private IPs<br/>(VPC, Docker network, cluster network)?"}
-    B -->|Yes| D["Leave <code>AIKIDO_TRUST_PROXY</code> unset"]
-    B -->|No| C{"Do you know the IP addresses or<br/>ranges of your proxies?"}
+    A -->|No| B{"Does the header contain<br/>public proxy IPs?"}
+    B -->|No| D["Leave <code>AIKIDO_TRUST_PROXY</code> unset"]
+    B -->|Yes| C{"Do you know the IP addresses or<br/>ranges of your proxies?"}
     C -->|Yes| G["<code>AIKIDO_TRUST_PROXY=192.0.2.0/24</code><br/>(CIDR ranges or single IPs, comma separated)"]
-    C -->|No| H["<code>AIKIDO_TRUST_PROXY=2</code><br/>(number of proxies in front of your app)"]
+    C -->|No| H["Use <code>AIKIDO_TRUST_PROXY=n</code><br/>only if every request uses n trusted proxies"]
 
     classDef node_ stroke:#6551f3,stroke-width:1.5px
     classDef default_ stroke:#6551f3,stroke-width:4px
