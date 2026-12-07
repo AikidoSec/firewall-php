@@ -1,44 +1,50 @@
 # Proxy settings
 
-We'll automatically use the `x-forwarded-for` header to determine the client's IP address when behind a proxy.
-
-If you're publicly exposing your server without a load balancer in front of it, you should set the `AIKIDO_TRUST_PROXY` env var to `false` to ensure that the correct IP address is used. Otherwise, someone could potentially spoof their IP address by adding the above header and thus bypassing the rate limiting.
+Zen automatically reads the `x-forwarded-for` header to determine the client's IP address when running behind a proxy. If you're publicly exposing your server without a load balancer in front of it, you should set the `AIKIDO_TRUST_PROXY` env var to `false` to ensure that the correct IP address is used. Otherwise, someone could potentially spoof their IP address by adding the above header and thus bypassing the rate limiting.
 
 If you need to use a different header to determine the client's IP address, you can set the `AIKIDO_CLIENT_IP_HEADER` environment variable to the name of that header. This will override the default `x-forwarded-for` header.
 
-For example, for DigitalOcean App Platform:
-
 ```bash
+# For DigitalOcean App Platform
 AIKIDO_CLIENT_IP_HEADER=do-connecting-ip
 ```
 
-## Choosing which proxies to trust
+## Advanced proxy trust configuration
 
-`AIKIDO_TRUST_PROXY` supports the following values:
+The `AIKIDO_TRUST_PROXY` environment variable controls whether Zen reads the IP header at all, and how it selects the client IP from it.
 
-| Value | Behavior |
-| --- | --- |
-| Unset or `true` | Scan the configured client-IP header from right to left and use the first valid public IP. |
-| `false` or `0` | Ignore the header and use the connection's remote address. |
-| A positive integer, such as `2` | Use exactly the second entry from the right. Private IPs are accepted. If that entry is missing or invalid, use the remote address. |
-| IP addresses or CIDR ranges, separated by commas | Read the header only if the remote address matches a trusted range. Scan right to left, skipping trusted proxies, private IPs, and invalid entries. |
+| Value                              | Behavior                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _(not set)_ or `true`              | **Default.** Trust the header and use the first non-private IP found, scanning from right to left. Suitable for most deployments behind a reverse proxy.                                                                                                                                                                                                                                        |
+| `false`                            | Ignore the header entirely and always use the remote address of the request socket. Use this when your server is directly exposed to the internet without a proxy in front of it.                                                                                                                                                                                                               |
+| `1.2.3.4/32, …` _(CIDR notation)_  | Only trusted if the request's remote address matches one of the specified CIDR ranges; otherwise the header is ignored and the remote address is used. When trusted, use the first non-private IP that does not belong to any of the specified CIDR ranges, scanning from right to left. Multiple ranges can be separated by commas. Use this when your proxies have known public IP addresses. |
+| `1`, `2`, … _(positive integer n)_ | Trust the header and use the _n_-th IP from the right (1 = rightmost). Use this when a fixed number of trusted proxies are in front of your server. Private IPs are not skipped.                                                                                                                                                                                                                    |
 
-For example, to trust a private load balancer and a public proxy:
+> [!WARNING]
+> In the default mode (`true` or not set), Zen picks the rightmost **non-private** IP in the header. This only works if all proxies in front of your app communicate over private networks and use private IP addresses. If there is a proxy with a public IP in the chain (e.g. a CDN like Cloudflare in front of your load balancer), Zen will treat that proxy's IP as the client IP. In this case, use the CIDR or number-of-proxies mode below. If your server is directly exposed to the internet, set `AIKIDO_TRUST_PROXY=false`.
 
-```bash
-AIKIDO_TRUST_PROXY="10.0.0.0/8,203.0.113.0/24"
+## How the client IP is selected
+
+Each proxy appends the address it received the connection from to `x-forwarded-for`. Everything to the left of the last trusted proxy's entry can be spoofed by the client, so Zen scans from right to left and stops at the first IP that is not part of your own infrastructure.
+
+## Choosing a mode
+
+You can use the following flowchart to determine which mode is appropriate for your deployment:
+
+```mermaid
+flowchart TD
+    A{"Can clients connect to your app<br/>directly, without a proxy?"}
+    A -->|Yes| F["<code>AIKIDO_TRUST_PROXY=false</code>"]
+    A -->|No| B{"Do all proxies in front of your app communicate<br/>over private networks with private IPs<br/>(VPC, Docker network, cluster network)?"}
+    B -->|Yes| D["Leave <code>AIKIDO_TRUST_PROXY</code> unset"]
+    B -->|No| C{"Do you know the IP addresses or<br/>ranges of your proxies?"}
+    C -->|Yes| G["<code>AIKIDO_TRUST_PROXY=192.0.2.0/24</code><br/>(CIDR ranges or single IPs, comma separated)"]
+    C -->|No| H["<code>AIKIDO_TRUST_PROXY=2</code><br/>(number of proxies in front of your app)"]
+
+    classDef node_ stroke:#6551f3,stroke-width:1.5px
+    classDef default_ stroke:#6551f3,stroke-width:4px
+    class A,B,C,F,G,H node_
+    class D default_
+    linkStyle default stroke:#6551f3,stroke-width:1.5px
+    linkStyle 1,2 stroke:#6551f3,stroke-width:3px
 ```
-
-Replace the example ranges with the addresses of your own proxies. A request from any other remote address uses that address and ignores the header. If no valid client IP is found in the header, Zen also falls back to the remote address.
-
-Leave the setting at `true` only when your proxy chain uses private addresses. If a proxy has a public address, configure its IP ranges or the exact number of header entries to trust. Otherwise, Zen may treat that proxy's public IP as the client IP. A fixed hop count requires every request to follow the same proxy path.
-
-Empty header entries still count in hop-count mode. For example, with `AIKIDO_TRUST_PROXY=2`, the header `8.8.8.8,,9.9.9.9` has an invalid second entry, so Zen uses the remote address.
-
-Unrecognized settings disable header trust. In an IP/CIDR list, invalid entries are ignored while valid entries still apply. Zen logs a warning the first time it encounters an invalid setting.
-
-## Upgrading existing configurations
-
-Header chains are now scanned from right to left instead of left to right. Multi-proxy setups may therefore resolve a different client IP.
-
-`AIKIDO_TRUST_PROXY=1` means one hop and can select a private IP. Use `true` for the default behavior that skips private addresses.
