@@ -38,7 +38,7 @@ func Register(serverKey ServerKey, requestProcessorPID int32, req *protos.Config
 }
 
 func RegisterSubscriber(serverKey ServerKey, req *protos.Config) *ServerData {
-	server, created := registerLocal(serverKey, req.RequestProcessorPid, req)
+	server, created := registerLocal(serverKey, req.GetRequestProcessorPid(), req)
 	if created {
 		// A subscriber can receive cached policy while the start event is still in flight.
 		go startServer(server)
