@@ -12,14 +12,11 @@ from testlib import *
 def run_test():
     php_server_get("/")
     
-    events = mock_server_get_events()
-    assert_events_length_is(events, 1)
-    assert_started_event_is_valid(events[0])
+    wait_for_reports(0)
     
     mock_server_wait_for_new_events(70)
     
-    events = mock_server_get_events()
-    assert_events_length_is(events, 1)
+    wait_for_reports(0)
     
 if __name__ == "__main__":
     load_test_args()

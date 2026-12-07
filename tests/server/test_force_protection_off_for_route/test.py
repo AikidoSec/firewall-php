@@ -23,27 +23,23 @@ def run_test():
     }
     assert_response_code_is(php_server_post("/", data=data), 200)
     time.sleep(10)
-    events = mock_server_get_events()
-    assert_events_length_is(events, 5)
-    assert_started_event_is_valid(events[0])
-    assert_detection_events_are_valid(events[1:5])
+    reports = wait_for_reports(4)
+    assert_detection_events_are_valid(reports)
         
     apply_config("change_config_set_force_protection_off.json")
     time.sleep(120)
     
     assert_response_code_is(php_server_post("/", data=data), 200)
     time.sleep(10)
-    events = mock_server_get_events()
-    assert_events_length_is(events, 5)
+    wait_for_reports(4)
     
     apply_config("start_config.json")
     time.sleep(120)
     
     assert_response_code_is(php_server_post("/", data=data), 200)
     time.sleep(10)
-    events = mock_server_get_events()
-    assert_events_length_is(events, 9)
-    assert_detection_events_are_valid(events[5:])
+    reports = wait_for_reports(8)
+    assert_detection_events_are_valid(reports[4:])
         
     
 if __name__ == "__main__":

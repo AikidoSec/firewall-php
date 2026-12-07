@@ -94,14 +94,10 @@ def run_api_spec_tests(fns, expected_json):
         assert_response_code_is(response, 200)
     
     post_form_size_cases()
-    mock_server_wait_for_new_events(70)
+    heartbeat, = wait_for_reports(1, timeout=70)
     
-    events = mock_server_get_events()
-    assert_events_length_is(events, 2)
-    assert_started_event_is_valid(events[0])
-    
-    assert_event_contains_subset_file(events[1], expected_json)
-    schemas = {route["path"]: route["apispec"] for route in events[1]["routes"]}
+    assert_event_contains_subset_file(heartbeat, expected_json)
+    schemas = {route["path"]: route["apispec"] for route in heartbeat["routes"]}
     assert "field" in schemas["/form-boundary"]["body"]["schema"]["properties"]
     assert schemas["/file-upload"] is None
 

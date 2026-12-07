@@ -18,13 +18,9 @@ def run_test():
         response = php_server_get(f"/?user_id={user}&username={user}")
         assert_response_code_is(response, 200)
     
-    mock_server_wait_for_new_events(70)
-    
-    events = mock_server_get_events()
-    assert_events_length_is(events, 2)
-    assert_started_event_is_valid(events[0])
+    heartbeat, = wait_for_reports(1, timeout=70)
 
-    users = [u["id"] for u in events[1]["users"]]
+    users = [u["id"] for u in heartbeat["users"]]
     assert len(users) == 2000, f"Expected 2000 users, got {len(users)}"
     assert generated_users[0] not in users, f"User {generated_users[0]} should not be in reported users"
     assert generated_users[-1] in users, f"User {generated_users[-1]} should be in reported users"

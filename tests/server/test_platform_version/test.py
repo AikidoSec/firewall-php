@@ -9,8 +9,8 @@ def run_test():
     response = php_server_get("/")
     assert_response_code_is(response, 200)
 
-    events = mock_server_get_events()
-    assert_event_contains_subset("__root", events[0], {"type": "started", "agent": {"platform": {"version": response.text}}})
+    started, = wait_for_events(1)
+    assert_event_contains_subset("__root", started, {"type": "started", "agent": {"platform": {"version": response.text}}})
 
 if __name__ == "__main__":
     load_test_args()

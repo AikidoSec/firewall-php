@@ -14,12 +14,8 @@ def check_sql_injection(response_code, response_body, event_id, expected_json):
     assert_response_code_is(response, response_code)
     assert_response_body_contains(response, response_body)
     
-    mock_server_wait_for_new_events(5)
-    
-    events = mock_server_get_events()
-    assert_events_length_is(events, event_id + 1)
-    assert_started_event_is_valid(events[0])
-    assert_event_contains_subset_file(events[event_id], expected_json)
+    reports = wait_for_reports(event_id)
+    assert_event_contains_subset_file(reports[-1], expected_json)
 
 def run_test():
     check_sql_injection(500, "", 1, "expect_detection_blocked.json")
