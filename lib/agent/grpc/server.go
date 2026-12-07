@@ -97,9 +97,9 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 	if req.GetToken() == "" {
 		return status.Error(codes.InvalidArgument, "missing site token")
 	}
-	key := ServerKey{Token: req.Token, ServerPID: req.ServerPid}
+	key := ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()}
 	server := server_utils.RegisterSubscriber(key, req)
-	storePackages(server, req.Packages)
+	storePackages(server, req.GetPackages())
 	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
 
 	for {
