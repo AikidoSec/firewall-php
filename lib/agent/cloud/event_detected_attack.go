@@ -85,7 +85,7 @@ func sendAttackDetectedEvent(server *ServerData, req *protos.AttackDetected, att
 		Time:    utils.GetTime(),
 	}
 
-	response, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.EventsAPI, constants.EventsAPIMethod, detectedAttackEvent)
+	response, err := sendEvent(server, detectedAttackEvent, true)
 	if err != nil {
 		LogCloudRequestError(server, "Error in sending detected attack event: ", err)
 		return

@@ -57,7 +57,7 @@ func warnCustomEventDropped(server *ServerData) {
 
 func sendCustomEvent(server *ServerData, event CustomEvent) {
 	// Do not log the payload. It can contain private data from normal requests.
-	_, err := sendCloudRequest(server, server.AikidoConfig.Endpoint, constants.EventsAPI, constants.EventsAPIMethod, event, false)
+	_, err := sendEvent(server, event, false)
 	if err != nil {
 		LogCloudRequestError(server, "Error sending custom event: ", err)
 	}
