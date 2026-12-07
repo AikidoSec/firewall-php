@@ -30,31 +30,17 @@ func storeConfig(server *ServerData, req *protos.Config) {
 	server.AikidoConfig.Sse = req.GetSse()
 }
 
-func Register(serverKey ServerKey, requestProcessorPID int32, req *protos.Config) {
-	server, created := registerLocal(serverKey, requestProcessorPID, req)
-	if created {
-		startServer(server)
-	}
-}
-
-func RegisterSubscriber(serverKey ServerKey, req *protos.Config) *ServerData {
-	server, created := registerLocal(serverKey, req.GetRequestProcessorPid(), req)
-	if created {
-		// A subscriber can receive cached policy while the start event is still in flight.
-		go startServer(server)
-	}
-	return server
-}
-
-func registerLocal(serverKey ServerKey, requestProcessorPID int32, req *protos.Config) (*ServerData, bool) {
+func Register(req *protos.Config) (*ServerData, bool) {
+	serverKey := ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()}
 	globals.ServersMutex.Lock()
 	server, exists := globals.GetOrCreateServer(serverKey)
+	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
 	if exists {
 		globals.ServersMutex.Unlock()
-		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(serverKey.Token), requestProcessorPID, serverKey.ServerPID)
+		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(serverKey.Token), req.GetRequestProcessorPid(), serverKey.ServerPID)
 		return server, false
 	}
-	log.Infof(log.MainLogger, "Client (request processor PID: %d) connected. Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", requestProcessorPID, utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
+	log.Infof(log.MainLogger, "Client (request processor PID: %d) connected. Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", req.GetRequestProcessorPid(), utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
 	storeConfig(server, req)
 	for key, other := range globals.Servers {
@@ -70,15 +56,13 @@ func registerLocal(serverKey ServerKey, requestProcessorPID int32, req *protos.C
 
 	log.InfofMainAndServer(server.Logger, "Server \"AIK_RUNTIME_***%s\" (server PID: %d) registered successfully!", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
-	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
-
 	// PHP workers can use the local server state before the initial cloud sync
 	// finishes. Holding this lock would make them wait for network I/O and time out.
 	globals.ServersMutex.Unlock()
 	return server, true
 }
 
-func startServer(server *ServerData) {
+func Start(server *ServerData) {
 	cloud.Init(server)
 	cloud.SendStartEvent(server)
 

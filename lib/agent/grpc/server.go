@@ -9,7 +9,6 @@ import (
 	"main/ipc/protos"
 	"main/log"
 	"main/server_utils"
-	"main/utils"
 	"net"
 	"os"
 	"path/filepath"
@@ -24,31 +23,6 @@ import (
 
 type GrpcServer struct {
 	protos.AikidoServer
-}
-
-func (s *GrpcServer) OnConfig(ctx context.Context, req *protos.Config) (*protos.Empty, error) {
-	token := req.GetToken()
-	if token == "" {
-		return &protos.Empty{}, nil
-	}
-
-	server := globals.GetServer(ServerKey{Token: token, ServerPID: req.GetServerPid()})
-	if server != nil {
-		log.Debugf(server.Logger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping config update (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(token), req.GetRequestProcessorPid(), req.GetServerPid())
-		return &protos.Empty{}, nil
-	}
-
-	server_utils.Register(ServerKey{Token: token, ServerPID: req.GetServerPid()}, req.GetRequestProcessorPid(), req)
-	return &protos.Empty{}, nil
-}
-
-func (s *GrpcServer) OnPackages(ctx context.Context, req *protos.Packages) (*protos.Empty, error) {
-	server := globals.GetServer(ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()})
-	if server == nil {
-		return &protos.Empty{}, nil
-	}
-	storePackages(server, req.GetPackages())
-	return &protos.Empty{}, nil
 }
 
 func (s *GrpcServer) OnAIUsage(ctx context.Context, req *protos.AIUsage) (*protos.Empty, error) {
@@ -97,10 +71,12 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 	if req.GetToken() == "" {
 		return status.Error(codes.InvalidArgument, "missing site token")
 	}
-	key := ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()}
-	server := server_utils.RegisterSubscriber(key, req)
+	server, created := server_utils.Register(req)
 	storePackages(server, req.GetPackages())
-	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
+	if created {
+		// A subscriber can receive cached policy while the start event is still in flight.
+		go server_utils.Start(server)
+	}
 
 	for {
 		snapshot, changed := subscribedConfig(server)
@@ -117,22 +93,6 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 		case <-changed:
 		}
 	}
-}
-
-func (s *GrpcServer) GetCloudConfig(ctx context.Context, req *protos.CloudConfigUpdatedAt) (*protos.CloudConfig, error) {
-	server := globals.GetServer(ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()})
-	if server == nil {
-		log.Warnf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" not found, returning nil", utils.AnonymizeToken(req.GetToken()))
-		return nil, status.Error(codes.NotFound, "Server not found")
-	}
-
-	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
-	cloudConfig := getCloudConfig(server, req.GetConfigUpdatedAt())
-	if cloudConfig == nil {
-		return &protos.CloudConfig{}, nil
-	}
-	log.Debugf(server.Logger, "Returning cloud config update for server \"AIK_RUNTIME_***%s\"!", utils.AnonymizeToken(req.GetToken()))
-	return cloudConfig, nil
 }
 
 func (s *GrpcServer) OnUser(ctx context.Context, req *protos.User) (*protos.Empty, error) {

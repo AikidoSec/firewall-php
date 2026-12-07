@@ -35,13 +35,23 @@ func TestRegistrationSendsStartEventWhenPIDIsReused(t *testing.T) {
 	key := aikido_types.ServerKey{Token: "AIK_RUNTIME_PID_REUSE", ServerPID: 123}
 	config := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
 	t.Cleanup(func() { Unregister(key) })
-	Register(key, 123, config)
-	Register(key, 123, config)
+	server, created := Register(config)
+	if !created {
+		t.Fatal("expected a new registration")
+	}
+	Start(server)
+	if _, created := Register(config); created {
+		t.Fatal("the same running process registered twice")
+	}
 	if got := starts.Load(); got != 1 {
 		t.Fatalf("got %d start events for the same running process, want 1", got)
 	}
 	Unregister(key)
-	Register(key, 123, config)
+	server, created = Register(config)
+	if !created {
+		t.Fatal("expected a new registration after PID reuse")
+	}
+	Start(server)
 	if got := starts.Load(); got != 2 {
 		t.Fatalf("got %d start events after PID reuse, want 2", got)
 	}
@@ -82,16 +92,17 @@ func TestRegisterDoesNotBlockServerLookupsDuringCloudRequest(t *testing.T) {
 		LogLevel:       "ERROR",
 	}
 
-	registerDone := make(chan struct{})
+	startupDone := make(chan struct{})
 	go func() {
-		Register(serverKey, 54321, request)
-		close(registerDone)
+		server, _ := Register(request)
+		Start(server)
+		close(startupDone)
 	}()
 
 	t.Cleanup(func() {
 		release()
 		select {
-		case <-registerDone:
+		case <-startupDone:
 		case <-time.After(2 * time.Second):
 		}
 		if globals.GetServer(serverKey) != nil {
@@ -122,15 +133,15 @@ func TestRegisterDoesNotBlockServerLookupsDuringCloudRequest(t *testing.T) {
 	}
 
 	select {
-	case <-registerDone:
-		t.Fatal("registration completed before the stalled cloud request was released")
+	case <-startupDone:
+		t.Fatal("startup completed before the stalled cloud request was released")
 	default:
 	}
 
 	release()
 	select {
-	case <-registerDone:
+	case <-startupDone:
 	case <-time.After(2 * time.Second):
-		t.Fatal("registration did not complete after the cloud request was released")
+		t.Fatal("startup did not complete after the cloud request was released")
 	}
 }

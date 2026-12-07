@@ -365,21 +365,6 @@ func getIpsList(ipsList map[string]IpBlocklist) map[string]*protos.IpList {
 	return m
 }
 
-func getCloudConfig(server *ServerData, configUpdatedAt int64) *protos.CloudConfig {
-	if server == nil {
-		return nil
-	}
-
-	server.CloudPolicy.ConfigCacheMutex.Lock()
-	defer server.CloudPolicy.ConfigCacheMutex.Unlock()
-
-	if server.CloudPolicy.CloudConfig.ConfigUpdatedAt <= configUpdatedAt {
-		return nil
-	}
-
-	return cloudConfigSnapshotLocked(server)
-}
-
 func subscribedConfig(server *ServerData) (*protos.CloudConfig, <-chan struct{}) {
 	policy := server.CloudPolicy
 	policy.ConfigCacheMutex.Lock()
@@ -391,29 +376,25 @@ func subscribedConfig(server *ServerData) (*protos.CloudConfig, <-chan struct{})
 	if policy.CloudConfig.ConfigUpdatedAt == 0 {
 		return nil, policy.ConfigChanged
 	}
-	return cloudConfigSnapshotLocked(server), policy.ConfigChanged
-}
-
-func cloudConfigSnapshotLocked(server *ServerData) *protos.CloudConfig {
 	blocking := config.GetBlocking(server)
-	if override := server.CloudPolicy.CloudConfig.Block; override != nil {
+	if override := policy.CloudConfig.Block; override != nil {
 		blocking = *override
 	}
 	cloudConfig := &protos.CloudConfig{
-		ConfigUpdatedAt:          server.CloudPolicy.CloudConfig.ConfigUpdatedAt,
-		BlockedUserIds:           server.CloudPolicy.CloudConfig.BlockedUserIds,
-		BypassedIps:              server.CloudPolicy.CloudConfig.BypassedIps,
-		BlockedIps:               getIpsList(server.CloudPolicy.CloudLists.BlockedIpsList),
-		AllowedIps:               getIpsList(server.CloudPolicy.CloudLists.AllowedIpsList),
-		BlockedUserAgents:        server.CloudPolicy.CloudLists.BlockedUserAgents,
-		MonitoredIps:             getIpsList(server.CloudPolicy.CloudLists.MonitoredIpsList),
-		MonitoredUserAgents:      server.CloudPolicy.CloudLists.MonitoredUserAgents,
-		UserAgentDetails:         server.CloudPolicy.CloudLists.UserAgentDetails,
+		ConfigUpdatedAt:          policy.CloudConfig.ConfigUpdatedAt,
+		BlockedUserIds:           policy.CloudConfig.BlockedUserIds,
+		BypassedIps:              policy.CloudConfig.BypassedIps,
+		BlockedIps:               getIpsList(policy.CloudLists.BlockedIpsList),
+		AllowedIps:               getIpsList(policy.CloudLists.AllowedIpsList),
+		BlockedUserAgents:        policy.CloudLists.BlockedUserAgents,
+		MonitoredIps:             getIpsList(policy.CloudLists.MonitoredIpsList),
+		MonitoredUserAgents:      policy.CloudLists.MonitoredUserAgents,
+		UserAgentDetails:         policy.CloudLists.UserAgentDetails,
 		Block:                    blocking,
-		BlockNewOutgoingRequests: server.CloudPolicy.CloudConfig.BlockNewOutgoingRequests,
+		BlockNewOutgoingRequests: policy.CloudConfig.BlockNewOutgoingRequests,
 	}
 
-	for _, endpoint := range server.CloudPolicy.CloudConfig.Endpoints {
+	for _, endpoint := range policy.CloudConfig.Endpoints {
 		cloudConfig.Endpoints = append(cloudConfig.Endpoints, &protos.Endpoint{
 			Method:             endpoint.Method,
 			Route:              endpoint.Route,
@@ -425,14 +406,14 @@ func cloudConfigSnapshotLocked(server *ServerData) *protos.CloudConfig {
 		})
 	}
 
-	for _, domain := range server.CloudPolicy.CloudConfig.OutboundDomains {
+	for _, domain := range policy.CloudConfig.OutboundDomains {
 		cloudConfig.OutboundDomains = append(cloudConfig.OutboundDomains, &protos.OutboundDomain{
 			Hostname: domain.Hostname,
 			Block:    domain.Mode == "block",
 		})
 	}
 
-	return cloudConfig
+	return cloudConfig, policy.ConfigChanged
 }
 
 func onUserEvent(server *ServerData, id string, username string, ip string) {
