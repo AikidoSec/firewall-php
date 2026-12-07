@@ -69,6 +69,8 @@ func initializeServer(server *ServerData) {
 }
 
 func Init(platformName string, serverPID int32) {
+	// PHP-FPM can daemonize after the extension records the startup PID.
+	// A forked worker's parent is the master that stays alive when idle workers exit.
 	if int32(os.Getpid()) != serverPID {
 		serverPID = int32(os.Getppid())
 	}
