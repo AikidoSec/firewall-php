@@ -22,13 +22,9 @@ def run_test():
         response = php_server_get(route)
         assert_response_code_is(response, 200)
     
-    mock_server_wait_for_new_events(70)
-    
-    events = mock_server_get_events()
-    assert_events_length_is(events, 2)
-    assert_started_event_is_valid(events[0])
+    heartbeat, = wait_for_reports(1, timeout=70)
 
-    paths = [p["path"] for p in events[1]["routes"]]
+    paths = [p["path"] for p in heartbeat["routes"]]
     assert len(paths) == 5000, f"Expected 5000 routes, got {len(paths)}"
     assert routes[0] not in paths, f"Route {routes[0]} should not be in reported paths"
     assert routes[-1] in paths, f"Route {routes[-1]} should be in reported paths"

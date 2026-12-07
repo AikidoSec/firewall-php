@@ -80,9 +80,7 @@ def run_test():
     
     # Wait for potential heartbeat - should only have started event
     time.sleep(2)
-    events = mock_server_get_events()
-    assert_events_length_is(events, 1)  # Only started event, no detections, no heartbeat with API spec
-    assert_started_event_is_valid(events[0])
+    wait_for_reports(0)  # Only started event, no detections, no heartbeat with API spec
     
     # ========================================
     # Test 3: Non-bypassed IP - attacks ARE blocked
@@ -94,9 +92,7 @@ def run_test():
     test_attack_with_ip(NON_BYPASSED_IP, expect_blocked=True)
     
     # Verify detection event was sent
-    mock_server_wait_for_new_events(5)
-    events = mock_server_get_events()
-    assert_events_length_is(events, 2)  # started + detection
+    wait_for_reports(1)  # started + detection
     
     # ========================================
     # Test 4: Re-enable bypass - attacks NOT blocked again
