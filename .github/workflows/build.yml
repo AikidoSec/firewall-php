@@ -1011,6 +1011,10 @@ jobs:
         run: |
           dpkg -i -E ${AIKIDO_DEB}/${AIKIDO_DEB}
 
+      - name: Check PHP server registration as PID 1
+        if: matrix.php_version == '8.4' && matrix.server == 'php-built-in' && matrix.arch == 'x86_64'
+        run: bash tests/php_server_pid_one.sh
+
       - name: Run CLI tests
         run: |
           export TEST_PHP_EXECUTABLE=/usr/local/bin/php
