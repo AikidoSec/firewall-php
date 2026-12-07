@@ -25,7 +25,7 @@ type RequestContextData struct {
 	URL                           *string
 	StatusCode                    *int
 	IP                            *string
-	TrustProxy                    *bool
+	IsBehindTrustedProxy          *bool
 	RateLimitGroup                *string
 	EndpointConfig                **EndpointData
 	WildcardEndpointsConfigs      *[]EndpointData
@@ -133,9 +133,9 @@ func GetIp(instance *instance.RequestProcessorInstance) string {
 	return GetFromCache(instance, ContextSetIp, &ctx.IP)
 }
 
-func GetTrustProxy(instance *instance.RequestProcessorInstance) bool {
+func IsBehindTrustedProxy(instance *instance.RequestProcessorInstance) bool {
 	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetTrustProxy, &ctx.TrustProxy)
+	return GetFromCache(instance, ContextSetIp, &ctx.IsBehindTrustedProxy)
 }
 
 func GetUserId(instance *instance.RequestProcessorInstance) string {

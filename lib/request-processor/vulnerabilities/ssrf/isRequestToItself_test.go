@@ -182,3 +182,27 @@ func TestIsRequestToItselfUsesCurrentRequestProxyTrust(t *testing.T) {
 		}
 	}
 }
+
+func TestIsRequestToItselfRequiresTrustedProxyPeer(t *testing.T) {
+	for _, testCase := range []struct {
+		config, peer string
+		trusted      bool
+	}{
+		{"10.0.0.0/8", "10.0.0.1", true},
+		{"10.0.0.0/8", "8.8.8.8", false},
+		{"10.0.0.0/8", "", false},
+		{"10.0.0.0/8", "not-an-ip", false},
+		{"2", "10.0.0.1", true},
+		{"invalid", "10.0.0.1", false},
+	} {
+		t.Run(testCase.config+"/"+testCase.peer, func(t *testing.T) {
+			requestInstance, cleanup := setupTestContext("https://aikido.dev", true)
+			defer cleanup()
+			context.TestContext["trustProxy"] = testCase.config
+			context.TestContext["remoteAddress"] = testCase.peer
+			if got := IsRequestToItself(requestInstance, "aikido.dev", 443); got != testCase.trusted {
+				t.Fatalf("request to itself = %v, expected %v", got, testCase.trusted)
+			}
+		})
+	}
+}
