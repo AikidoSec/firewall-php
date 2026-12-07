@@ -23,7 +23,6 @@ class RequestProcessor {
     public:
     bool initFailed = false;
     void* libHandle = nullptr;
-    pid_t serverPID = 0;
 
     CreateInstanceFn createInstanceFn = nullptr;
     InitInstanceFn initInstanceFn = nullptr;

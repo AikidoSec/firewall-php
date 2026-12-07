@@ -4,26 +4,22 @@ import (
 	"main/aikido_types"
 	"main/globals"
 	"main/instance"
-	"os"
 	"sync"
 	"testing"
 )
 
-func TestInitSelectsServerPID(t *testing.T) {
+func TestInitUsesServerPIDFromExtension(t *testing.T) {
 	previousConfig := globals.EnvironmentConfig
 	t.Cleanup(func() {
 		globals.EnvironmentConfig = previousConfig
 	})
 
-	pid := int32(os.Getpid())
-	Init("test-sapi", pid)
-	if got := globals.EnvironmentConfig.ServerPID; got != pid {
-		t.Fatalf("server handling its own requests registered PID %d, want %d", got, pid)
-	}
+	const platformName = "test-sapi"
+	const serverPID int32 = 1234
+	Init(platformName, serverPID)
 
-	Init("test-sapi", pid+1)
-	if got, want := globals.EnvironmentConfig.ServerPID, int32(os.Getppid()); got != want {
-		t.Fatalf("forked worker registered PID %d, want parent PID %d", got, want)
+	if globals.EnvironmentConfig.ServerPID != serverPID {
+		t.Fatalf("ServerPID = %d, expected %d", globals.EnvironmentConfig.ServerPID, serverPID)
 	}
 }
 
