@@ -18,9 +18,8 @@ func IsRequestToItself(instance *instance.RequestProcessorInstance, outboundHost
 
 	server := instance.GetCurrentServer()
 
-	// Check if trust proxy is enabled
-	// If not enabled, we don't consider requests to itself as safe
-	if server != nil && !context.GetTrustProxy(instance) {
+	// The incoming URL may contain a client-supplied hostname when the peer is not a trusted proxy.
+	if server != nil && !context.IsBehindTrustedProxy(instance) {
 		return false
 	}
 

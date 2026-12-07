@@ -3,6 +3,7 @@ package context
 // #include "../../API.h"
 import "C"
 import (
+	"main/aikido_types"
 	"main/helpers"
 	"main/instance"
 	"main/log"
@@ -157,15 +158,6 @@ func ContextSetUserAgent(instance *instance.RequestProcessorInstance) {
 	ContextSetString(instance, C.CONTEXT_HEADER_USER_AGENT, &c.UserAgent)
 }
 
-func ContextSetTrustProxy(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	if c.TrustProxy != nil || c.Callback == nil {
-		return
-	}
-	trustProxy := c.Callback(instance, C.CONTEXT_TRUST_PROXY) == "true"
-	c.TrustProxy = &trustProxy
-}
-
 func ContextSetIp(instance *instance.RequestProcessorInstance) {
 	c := GetContext(instance)
 	if c.IP != nil {
@@ -174,11 +166,16 @@ func ContextSetIp(instance *instance.RequestProcessorInstance) {
 	if c.Callback == nil || c.instance.GetCurrentServer() == nil {
 		return
 	}
+	var trustProxy aikido_types.TrustProxyConfig
+	if value := c.Callback(instance, C.CONTEXT_TRUST_PROXY); value != "" {
+		trustProxy = utils.ParseTrustProxy(value)
+	}
 	remoteAddress := c.Callback(instance, C.CONTEXT_REMOTE_ADDRESS)
 	clientIpHeader := c.Callback(instance, C.CONTEXT_HEADER_CLIENT_IP)
 
-	ip := utils.GetIpFromRequest(GetTrustProxy(instance), remoteAddress, clientIpHeader)
+	ip, isBehindTrustedProxy := utils.GetIpFromRequest(trustProxy, remoteAddress, clientIpHeader)
 	c.IP = &ip
+	c.IsBehindTrustedProxy = &isBehindTrustedProxy
 }
 
 func ContextSetIsIpBypassed(instance *instance.RequestProcessorInstance) {

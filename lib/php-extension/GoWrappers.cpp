@@ -33,7 +33,7 @@ CallbackResult GoContextCallback(int callbackId) {
         switch (callbackId) {
             case CONTEXT_TRUST_PROXY:
                 ctx = "TRUST_PROXY";
-                ret = AIKIDO_GLOBAL(trust_proxy) ? "true" : "false";
+                ret = AIKIDO_GLOBAL(trust_proxy);
                 break;
             case CONTEXT_REMOTE_ADDRESS:
                 ctx = "REMOTE_ADDRESS";
