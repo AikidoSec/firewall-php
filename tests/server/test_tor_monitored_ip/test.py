@@ -16,13 +16,9 @@ def run_test():
     assert_response_header_contains(response, "Content-Type", "text")
     assert_response_body_contains(response, "Something")
     
-    mock_server_wait_for_new_events(65)
-
-    events = mock_server_get_events()
-    assert_events_length_is(events, 2)
-    assert_started_event_is_valid(events[0])
+    heartbeat, = wait_for_reports(1, timeout=65)
     
-    assert_event_contains_subset_file(events[1], "expect_ip_monitored.json")
+    assert_event_contains_subset_file(heartbeat, "expect_ip_monitored.json")
     
     
 if __name__ == "__main__":

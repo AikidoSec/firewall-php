@@ -20,10 +20,7 @@ def run_test():
         assert_response_code_is(response, 200)
         assert_response_body_contains(response, "Something")
 
-    mock_server_wait_for_new_events(60)
-    events = mock_server_get_events()
-    assert_events_length_is(events, 2)
-    assert_started_event_is_valid(events[0])
+    wait_for_reports(1, timeout=60)
 
     token = mock_server_get_token()
     assert token == "my-test-token", "Token is %s, should be my-test-token" % token

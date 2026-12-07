@@ -17,10 +17,8 @@ def run_test():
         
     time.sleep(5)
         
-    events = mock_server_get_events()
-    assert_events_length_is(events, 101)
-    assert_started_event_is_valid(events[0])
-    for e in events[1:101]:
+    reports = wait_for_reports(100)
+    for e in reports:
         assert_event_contains_subset("__root", e, {"type": "detected_attack"})
 
     

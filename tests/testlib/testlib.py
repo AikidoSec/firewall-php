@@ -177,8 +177,21 @@ def assert_event_contains_subset_file(event, event_subset_file):
     assert event_subset
     assert_event_contains_subset("__root",event, event_subset)
 
-def assert_started_event_is_valid(event):
-    assert_event_contains_subset("__root", event, {"type": "started", "agent": { "library": "firewall-php" } })
+def wait_for_events(count, timeout=5):
+    deadline = time.monotonic() + timeout
+    events = mock_server_get_events()
+    while len(events) < count and time.monotonic() < deadline:
+        time.sleep(1)
+        events = mock_server_get_events()
+    assert_events_length_is(events, count)
+    return events
+
+def wait_for_reports(count, timeout=5):
+    events = wait_for_events(count + 1, timeout)
+    started = [event for event in events if event["type"] == "started"]
+    assert len(started) == 1, f"Expected one started event, got {len(started)}. Events: {events}"
+    assert_event_contains_subset("__root", started[0], {"agent": {"library": "firewall-php"}})
+    return [event for event in events if event["type"] != "started"]
 
 def assert_detection_event_is_valid(event):
     assert_event_contains_subset("__root", event, {"type": "detected_attack", "agent": { "library": "firewall-php" } })
