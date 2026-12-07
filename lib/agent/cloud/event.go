@@ -20,11 +20,6 @@ func SendCloudRequest(server *ServerData, endpoint string, route string, method 
 	return sendCloudRequest(server, endpoint, route, method, payload, true)
 }
 
-func sendEvent(server *ServerData, event any, logPayload bool) ([]byte, error) {
-	server.StartEvent.Wait()
-	return sendCloudRequest(server, server.AikidoConfig.Endpoint, constants.EventsAPI, constants.EventsAPIMethod, event, logPayload)
-}
-
 func sendCloudRequest(server *ServerData, endpoint string, route string, method string, payload interface{}, logPayload bool) ([]byte, error) {
 	token := config.GetToken(server)
 	if token == "" {

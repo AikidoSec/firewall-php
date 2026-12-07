@@ -179,8 +179,6 @@ type ServerData struct {
 	// Each app gets its own session ID, and a PHP restart (new main PID) gets a new one
 	SessionID string
 
-	StartEvent sync.WaitGroup
-
 	// Aikido config that contains info about endpoint, log_level, token, ...
 	AikidoConfig AikidoConfigData
 

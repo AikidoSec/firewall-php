@@ -56,7 +56,6 @@ func registerLocal(serverKey ServerKey, requestProcessorPID int32, req *protos.C
 	}
 	log.Infof(log.MainLogger, "Client (request processor PID: %d) connected. Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", requestProcessorPID, utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
-	server.StartEvent.Add(1)
 	storeConfig(server, req)
 	for key, other := range globals.Servers {
 		if other != server && key.Token == serverKey.Token && other.AikidoConfig.Endpoint == req.GetEndpoint() && other.AikidoConfig.ConfigEndpoint == req.GetConfigEndpoint() {
@@ -82,7 +81,6 @@ func registerLocal(serverKey ServerKey, requestProcessorPID int32, req *protos.C
 func startServer(server *ServerData) {
 	cloud.Init(server)
 	cloud.SendStartEvent(server)
-	server.StartEvent.Done()
 
 	// Started after the start event, as the config it returns can be the one enabling realtime updates
 	cloud.StartConfigStreamRoutine(server)

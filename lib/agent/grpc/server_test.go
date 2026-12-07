@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	. "main/aikido_types"
 	"main/cloud"
@@ -14,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -200,30 +198,19 @@ func (s *configTestSubscriber) Send(cfg *protos.CloudConfig) error {
 	}
 }
 
-func TestSubscriptionDeliversConfigWhileEventUploadsWaitForStartup(t *testing.T) {
+func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
 	log.Init()
 	t.Cleanup(log.Uninit)
 	started, release := make(chan struct{}), make(chan struct{})
-	releaseStart := sync.OnceFunc(func() { close(release) })
-	uploads := make(chan string, 2)
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == constants.EventsAPI {
-			var event struct{ Type string }
-			if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
-				t.Error(err)
-				w.WriteHeader(http.StatusBadRequest)
-				return
-			}
-			if event.Type == "started" {
-				close(started)
-				<-release
-			}
-			uploads <- event.Type
+			close(started)
+			<-release
 		}
 		fmt.Fprint(w, `{"configUpdatedAt":1,"blockedUserIds":["blocked"]}`)
 	}))
 	defer api.Close()
-	defer releaseStart()
+	defer close(release)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -232,8 +219,7 @@ func TestSubscriptionDeliversConfigWhileEventUploadsWaitForStartup(t *testing.T)
 	sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.CloudConfig)}
 	req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
 	done := make(chan error, 1)
-	handler := &GrpcServer{}
-	go func() { done <- handler.SubscribeCloudConfig(req, sub) }()
+	go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
 	select {
 	case <-started:
 	case <-ctx.Done():
@@ -244,24 +230,6 @@ func TestSubscriptionDeliversConfigWhileEventUploadsWaitForStartup(t *testing.T)
 		require.Equal(t, []string{"blocked"}, cfg.BlockedUserIds)
 	case <-ctx.Done():
 		t.Fatal("the policy was held up by the start event")
-	}
-	_, err := handler.OnAttackDetected(ctx, &protos.AttackDetected{
-		Token: key.Token, ServerPid: key.ServerPID, Request: &protos.Request{}, Attack: &protos.Attack{},
-	})
-	require.NoError(t, err)
-	select {
-	case event := <-uploads:
-		t.Fatalf("%s reached the cloud before startup completed", event)
-	case <-time.After(100 * time.Millisecond):
-	}
-	releaseStart()
-	for _, want := range []string{"started", "detected_attack"} {
-		select {
-		case got := <-uploads:
-			require.Equal(t, want, got)
-		case <-ctx.Done():
-			t.Fatalf("timed out waiting for %s", want)
-		}
 	}
 	cancel()
 	require.ErrorIs(t, <-done, context.Canceled)
