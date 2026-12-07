@@ -4,6 +4,7 @@ import (
 	"main/aikido_types"
 	"main/globals"
 	"main/instance"
+	"os"
 	"sync"
 	"testing"
 )
@@ -14,20 +15,15 @@ func TestInitSelectsServerPID(t *testing.T) {
 		globals.EnvironmentConfig = previousConfig
 	})
 
-	for _, tc := range []struct {
-		name                                    string
-		startupPID, currentPID, parentPID, want int32
-	}{
-		{"server is PID 1", 1, 1, 0, 1},
-		{"server handles its own requests", 10, 10, 2, 10},
-		{"worker of a daemonized master", 10, 12, 11, 11},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			Init("test-sapi", tc.startupPID, tc.currentPID, tc.parentPID)
-			if got := globals.EnvironmentConfig.ServerPID; got != tc.want {
-				t.Errorf("ServerPID = %d, want %d", got, tc.want)
-			}
-		})
+	pid := int32(os.Getpid())
+	Init("test-sapi", pid)
+	if got := globals.EnvironmentConfig.ServerPID; got != pid {
+		t.Fatalf("server handling its own requests registered PID %d, want %d", got, pid)
+	}
+
+	Init("test-sapi", pid+1)
+	if got, want := globals.EnvironmentConfig.ServerPID, int32(os.Getppid()); got != want {
+		t.Fatalf("forked worker registered PID %d, want parent PID %d", got, want)
 	}
 }
 

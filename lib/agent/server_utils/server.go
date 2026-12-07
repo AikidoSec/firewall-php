@@ -30,15 +30,15 @@ func storeConfig(server *ServerData, req *protos.Config) {
 	server.AikidoConfig.Sse = req.GetSse()
 }
 
-func Register(serverKey ServerKey, requestProcessorPID int32, req *protos.Config) {
+func Register(serverKey ServerKey, req *protos.Config) {
 	globals.ServersMutex.Lock()
 	server, exists := globals.GetOrCreateServer(serverKey)
 	if exists {
 		globals.ServersMutex.Unlock()
-		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(serverKey.Token), requestProcessorPID, serverKey.ServerPID)
+		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (server PID: %d)", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 		return
 	}
-	log.Infof(log.MainLogger, "Client (request processor PID: %d) connected. Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", requestProcessorPID, utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
+	log.Infof(log.MainLogger, "Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
 	storeConfig(server, req)
 	for key, other := range globals.Servers {

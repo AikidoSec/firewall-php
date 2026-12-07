@@ -12,7 +12,6 @@ import (
 	"main/log"
 	"main/utils"
 	zen_internals "main/vulnerabilities/zen-internals"
-	"os"
 	"strings"
 	"unsafe"
 )
@@ -62,7 +61,7 @@ func DestroyInstance(threadID uint64) {
 }
 
 //export RequestProcessorInit
-func RequestProcessorInit(platformName string, startupPID int32) (initOk bool) {
+func RequestProcessorInit(platformName string, serverPID int32) (initOk bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Warn(nil, "Recovered from panic:", r)
@@ -70,7 +69,7 @@ func RequestProcessorInit(platformName string, startupPID int32) (initOk bool) {
 		}
 	}()
 
-	config.Init(platformName, startupPID, int32(os.Getpid()), int32(os.Getppid()))
+	config.Init(platformName, serverPID)
 
 	if globals.EnvironmentConfig.PlatformName != "cli" {
 		grpc.Init()
@@ -81,10 +80,9 @@ func RequestProcessorInit(platformName string, startupPID int32) (initOk bool) {
 		return false
 	}
 
-	log.Debugf(nil, "Aikido Request Processor v%s (server PID: %d, request processor PID: %d) started in \"%s\" mode!",
+	log.Debugf(nil, "Aikido Request Processor v%s (server PID: %d) started in \"%s\" mode!",
 		globals.Version,
 		globals.EnvironmentConfig.ServerPID,
-		globals.EnvironmentConfig.RequestProcessorPID,
 		globals.EnvironmentConfig.PlatformName,
 	)
 	return true

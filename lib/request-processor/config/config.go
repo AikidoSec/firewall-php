@@ -8,6 +8,7 @@ import (
 	"main/instance"
 	"main/log"
 	"main/utils"
+	"os"
 	"time"
 )
 
@@ -67,13 +68,11 @@ func initializeServer(server *ServerData) {
 	grpc.RefreshCloudConfig(server, 5*time.Second)
 }
 
-func Init(platformName string, startupPID, currentPID, parentPID int32) {
-	serverPID := startupPID
-	if currentPID != startupPID {
-		serverPID = parentPID
+func Init(platformName string, serverPID int32) {
+	if int32(os.Getpid()) != serverPID {
+		serverPID = int32(os.Getppid())
 	}
 	globals.EnvironmentConfig.ServerPID = serverPID
-	globals.EnvironmentConfig.RequestProcessorPID = currentPID
 	globals.EnvironmentConfig.PlatformName = platformName
 }
 
