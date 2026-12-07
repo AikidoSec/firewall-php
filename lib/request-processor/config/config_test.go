@@ -8,18 +8,26 @@ import (
 	"testing"
 )
 
-func TestInitUsesServerPIDFromExtension(t *testing.T) {
+func TestInitSelectsServerPID(t *testing.T) {
 	previousConfig := globals.EnvironmentConfig
 	t.Cleanup(func() {
 		globals.EnvironmentConfig = previousConfig
 	})
 
-	const platformName = "test-sapi"
-	const serverPID int32 = 1234
-	Init(platformName, serverPID)
-
-	if globals.EnvironmentConfig.ServerPID != serverPID {
-		t.Fatalf("ServerPID = %d, expected %d", globals.EnvironmentConfig.ServerPID, serverPID)
+	for _, tc := range []struct {
+		name                                    string
+		startupPID, currentPID, parentPID, want int32
+	}{
+		{"server is PID 1", 1, 1, 0, 1},
+		{"server handles its own requests", 10, 10, 2, 10},
+		{"worker of a daemonized master", 10, 12, 11, 11},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			Init("test-sapi", tc.startupPID, tc.currentPID, tc.parentPID)
+			if got := globals.EnvironmentConfig.ServerPID; got != tc.want {
+				t.Errorf("ServerPID = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

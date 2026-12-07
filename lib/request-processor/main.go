@@ -12,6 +12,7 @@ import (
 	"main/log"
 	"main/utils"
 	zen_internals "main/vulnerabilities/zen-internals"
+	"os"
 	"strings"
 	"unsafe"
 )
@@ -61,7 +62,7 @@ func DestroyInstance(threadID uint64) {
 }
 
 //export RequestProcessorInit
-func RequestProcessorInit(platformName string, serverPID int32) (initOk bool) {
+func RequestProcessorInit(platformName string, startupPID int32) (initOk bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Warn(nil, "Recovered from panic:", r)
@@ -69,7 +70,7 @@ func RequestProcessorInit(platformName string, serverPID int32) (initOk bool) {
 		}
 	}()
 
-	config.Init(platformName, serverPID)
+	config.Init(platformName, startupPID, int32(os.Getpid()), int32(os.Getppid()))
 
 	if globals.EnvironmentConfig.PlatformName != "cli" {
 		grpc.Init()
