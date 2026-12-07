@@ -93,6 +93,32 @@ func (s *GrpcServer) OnRequestShutdown(ctx context.Context, req *protos.RequestM
 	return &protos.Empty{}, nil
 }
 
+func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.ServerStreamingServer[protos.CloudConfig]) error {
+	if req.GetToken() == "" {
+		return status.Error(codes.InvalidArgument, "missing site token")
+	}
+	key := ServerKey{Token: req.Token, ServerPID: req.ServerPid}
+	server := server_utils.RegisterSubscriber(key, req)
+	storePackages(server, req.Packages)
+	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
+
+	for {
+		snapshot, changed := subscribedConfig(server)
+		if snapshot != nil {
+			if err := stream.Send(snapshot); err != nil {
+				return err
+			}
+		}
+		select {
+		case <-stream.Context().Done():
+			return stream.Context().Err()
+		case <-server.PollingData.ConfigPollingRoutineChannel:
+			return status.Error(codes.NotFound, "site unregistered")
+		case <-changed:
+		}
+	}
+}
+
 func (s *GrpcServer) GetCloudConfig(ctx context.Context, req *protos.CloudConfigUpdatedAt) (*protos.CloudConfig, error) {
 	server := globals.GetServer(ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()})
 	if server == nil {

@@ -11,6 +11,7 @@ service Aikido {
   rpc OnDomain (Domain) returns (Empty);
   rpc GetRateLimitingStatus (RateLimitingInfo) returns (RateLimitingStatus);
   rpc OnRequestShutdown (RequestMetadataShutdown) returns (Empty);
+  rpc SubscribeCloudConfig(Config) returns (stream CloudConfig);
   rpc GetCloudConfig(CloudConfigUpdatedAt) returns (CloudConfig);
   rpc OnUser(User) returns (Empty);
   rpc OnCustomEvent(CustomEvent) returns (Empty);
@@ -48,6 +49,7 @@ message Config {
   bool collect_api_schema = 11;
   int32 request_processor_pid = 12;
   bool sse = 13;
+  map<string, string> packages = 14;
 }
 
 message Packages {

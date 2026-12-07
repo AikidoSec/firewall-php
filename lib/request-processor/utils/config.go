@@ -46,10 +46,3 @@ func GetEndpointConfig(server *ServerData, method string, route string) *Endpoin
 
 	return &endpointData
 }
-
-func GetCloudConfigUpdatedAt(server *ServerData) int64 {
-	server.CloudConfigMutex.Lock()
-	defer server.CloudConfigMutex.Unlock()
-
-	return server.CloudConfig.ConfigUpdatedAt
-}

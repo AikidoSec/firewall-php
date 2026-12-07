@@ -9,7 +9,6 @@ import (
 	"main/log"
 	"main/utils"
 	"os"
-	"time"
 )
 
 func UpdateToken(instance *instance.RequestProcessorInstance, token string) bool {
@@ -50,22 +49,8 @@ func ReloadAikidoConfig(instance *instance.RequestProcessorInstance, conf *Aikid
 		return true
 	}
 
-	initializeServer(instance.GetCurrentServer())
+	grpc.SyncCloudConfig(instance.GetCurrentServer())
 	return true
-}
-
-func initializeServer(server *ServerData) {
-	// A slow config poll must not block other requests initializing the same site.
-	func() {
-		server.ServerInitMutex.Lock()
-		defer server.ServerInitMutex.Unlock()
-
-		if !server.ServerInitialized {
-			grpc.RegisterServer(server)
-			server.ServerInitialized = true
-		}
-	}()
-	grpc.RefreshCloudConfig(server, 5*time.Second)
 }
 
 func Init(platformName string, serverPID int32) {

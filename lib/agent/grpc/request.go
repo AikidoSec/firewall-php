@@ -4,6 +4,7 @@ import (
 	. "main/aikido_types"
 	"main/api_discovery"
 	"main/cloud"
+	"main/config"
 	"main/constants"
 	"main/ipc/protos"
 	"main/log"
@@ -369,8 +370,6 @@ func getCloudConfig(server *ServerData, configUpdatedAt int64) *protos.CloudConf
 		return nil
 	}
 
-	isBlockingEnabled := utils.IsBlockingEnabled(server)
-
 	server.CloudPolicy.ConfigCacheMutex.Lock()
 	defer server.CloudPolicy.ConfigCacheMutex.Unlock()
 
@@ -378,6 +377,28 @@ func getCloudConfig(server *ServerData, configUpdatedAt int64) *protos.CloudConf
 		return nil
 	}
 
+	return cloudConfigSnapshotLocked(server)
+}
+
+func subscribedConfig(server *ServerData) (*protos.CloudConfig, <-chan struct{}) {
+	policy := server.CloudPolicy
+	policy.ConfigCacheMutex.Lock()
+	defer policy.ConfigCacheMutex.Unlock()
+	// Capture the signal with the snapshot so an update during Send wakes this subscriber.
+	if policy.ConfigChanged == nil {
+		policy.ConfigChanged = make(chan struct{})
+	}
+	if policy.CloudConfig.ConfigUpdatedAt == 0 {
+		return nil, policy.ConfigChanged
+	}
+	return cloudConfigSnapshotLocked(server), policy.ConfigChanged
+}
+
+func cloudConfigSnapshotLocked(server *ServerData) *protos.CloudConfig {
+	blocking := config.GetBlocking(server)
+	if override := server.CloudPolicy.CloudConfig.Block; override != nil {
+		blocking = *override
+	}
 	cloudConfig := &protos.CloudConfig{
 		ConfigUpdatedAt:          server.CloudPolicy.CloudConfig.ConfigUpdatedAt,
 		BlockedUserIds:           server.CloudPolicy.CloudConfig.BlockedUserIds,
@@ -388,7 +409,7 @@ func getCloudConfig(server *ServerData, configUpdatedAt int64) *protos.CloudConf
 		MonitoredIps:             getIpsList(server.CloudPolicy.CloudLists.MonitoredIpsList),
 		MonitoredUserAgents:      server.CloudPolicy.CloudLists.MonitoredUserAgents,
 		UserAgentDetails:         server.CloudPolicy.CloudLists.UserAgentDetails,
-		Block:                    isBlockingEnabled,
+		Block:                    blocking,
 		BlockNewOutgoingRequests: server.CloudPolicy.CloudConfig.BlockNewOutgoingRequests,
 	}
 

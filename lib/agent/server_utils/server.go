@@ -31,12 +31,28 @@ func storeConfig(server *ServerData, req *protos.Config) {
 }
 
 func Register(serverKey ServerKey, requestProcessorPID int32, req *protos.Config) {
+	server, created := registerLocal(serverKey, requestProcessorPID, req)
+	if created {
+		startServer(server)
+	}
+}
+
+func RegisterSubscriber(serverKey ServerKey, req *protos.Config) *ServerData {
+	server, created := registerLocal(serverKey, req.RequestProcessorPid, req)
+	if created {
+		// A subscriber can receive cached policy while the start event is still in flight.
+		go startServer(server)
+	}
+	return server
+}
+
+func registerLocal(serverKey ServerKey, requestProcessorPID int32, req *protos.Config) (*ServerData, bool) {
 	globals.ServersMutex.Lock()
 	server, exists := globals.GetOrCreateServer(serverKey)
 	if exists {
 		globals.ServersMutex.Unlock()
 		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(serverKey.Token), requestProcessorPID, serverKey.ServerPID)
-		return
+		return server, false
 	}
 	log.Infof(log.MainLogger, "Client (request processor PID: %d) connected. Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", requestProcessorPID, utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
@@ -59,7 +75,10 @@ func Register(serverKey ServerKey, requestProcessorPID int32, req *protos.Config
 	// PHP workers can use the local server state before the initial cloud sync
 	// finishes. Holding this lock would make them wait for network I/O and time out.
 	globals.ServersMutex.Unlock()
+	return server, true
+}
 
+func startServer(server *ServerData) {
 	cloud.Init(server)
 	cloud.SendStartEvent(server)
 

@@ -2,12 +2,12 @@ package grpc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"main/globals"
 	"main/instance"
 	"main/log"
 	"main/utils"
+	"sync/atomic"
 	"time"
 
 	. "main/aikido_types"
@@ -15,15 +15,13 @@ import (
 	"main/ipc/protos"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/status"
 )
 
 const maxMessageSize = 100 * 1024 * 1024
 
-var conn *grpc.ClientConn
 var client protos.AikidoClient
+var activeConfig atomic.Pointer[configClient]
 
 func dialAgent(target string) (*grpc.ClientConn, error) {
 	return grpc.Dial(
@@ -36,42 +34,34 @@ func dialAgent(target string) (*grpc.ClientConn, error) {
 }
 
 func Init() {
-	var err error
-	conn, err = dialAgent("unix://" + globals.SocketPath)
-
+	if activeConfig.Load() != nil {
+		return
+	}
+	conn, err := dialAgent("unix://" + globals.SocketPath)
 	if err != nil {
 		panic(fmt.Sprintf("did not connect: %v", err))
 	}
-
 	client = protos.NewAikidoClient(conn)
-
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &configClient{agent: client, env: globals.EnvironmentConfig, ctx: ctx, cancel: cancel, conn: conn}
+	activeConfig.Store(c)
+	for _, server := range globals.GetServers() {
+		go c.syncSite(server)
+	}
 	log.Debugf(nil, "Current connection state: %s\n", conn.GetState().String())
 }
 
 func Uninit() {
-	stopCloudConfigRoutine()
-	if conn != nil {
-		conn.Close()
+	if c := activeConfig.Swap(nil); c != nil {
+		c.cancel()
+		c.conn.Close()
 	}
 }
 
-func RegisterServer(server *ServerData) {
-	SendAikidoConfig(server)
-	OnPackages(server, server.AikidoConfig.Packages)
-}
-
-/* Send Aikido Config to Aikido Agent via gRPC */
-func SendAikidoConfig(server *ServerData) {
-	if client == nil {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
-
-	_, err := client.OnConfig(ctx, &protos.Config{
+func (c *configClient) subscriptionRequest(server *ServerData) *protos.Config {
+	return &protos.Config{
 		Token:                     server.AikidoConfig.Token,
-		ServerPid:                 globals.EnvironmentConfig.ServerPID,
+		ServerPid:                 c.env.ServerPID,
 		PlatformName:              server.AikidoConfig.PlatformName,
 		PlatformVersion:           server.AikidoConfig.PlatformVersion,
 		Endpoint:                  server.AikidoConfig.Endpoint,
@@ -82,14 +72,9 @@ func SendAikidoConfig(server *ServerData) {
 		LocalhostAllowedByDefault: server.AikidoConfig.LocalhostAllowedByDefault,
 		CollectApiSchema:          server.AikidoConfig.CollectApiSchema,
 		Sse:                       server.AikidoConfig.Sse,
-		RequestProcessorPid:       globals.EnvironmentConfig.RequestProcessorPID,
-	})
-	if err != nil {
-		log.Warnf(nil, "Could not send Aikido Config: %v", err)
-		return
+		RequestProcessorPid:       c.env.RequestProcessorPID,
+		Packages:                  server.AikidoConfig.Packages,
 	}
-
-	log.Debugf(nil, "Aikido config sent via socket!")
 }
 
 /* Send outgoing domain to Aikido Agent via gRPC */
@@ -112,24 +97,6 @@ func OnDomain(server *ServerData, token string, domain string, port uint32) {
 	}
 
 	log.Debugf(nil, "Domain sent via socket: %v:%v", domain, port)
-}
-
-/* Send packages to Aikido Agent via gRPC */
-func OnPackages(server *ServerData, packages map[string]string) {
-	if client == nil {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
-
-	_, err := client.OnPackages(ctx, &protos.Packages{Token: server.AikidoConfig.Token, ServerPid: globals.EnvironmentConfig.ServerPID, Packages: packages})
-	if err != nil {
-		log.Warnf(nil, "Could not send packages %v: %v", packages, err)
-		return
-	}
-
-	log.Debugf(nil, "Packages sent via socket!")
 }
 
 /* Send request metadata (route & method) to Aikido Agent via gRPC */
@@ -183,38 +150,6 @@ func OnRequestShutdown(params RequestShutdownParams) {
 	}
 
 	log.Debugf(nil, "Request metadata sent via socket (%v %v %v)", params.Method, params.Route, params.StatusCode)
-}
-
-func RefreshCloudConfig(server *ServerData, timeout time.Duration) error {
-	if client == nil {
-		return errors.New("agent client is not initialized")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-
-	cloudConfig, err := client.GetCloudConfig(ctx, &protos.CloudConfigUpdatedAt{
-		Token:           server.AikidoConfig.Token,
-		ServerPid:       globals.EnvironmentConfig.ServerPID,
-		ConfigUpdatedAt: utils.GetCloudConfigUpdatedAt(server),
-	})
-
-	if err != nil {
-		log.Debugf(nil, "Could not get cloud config for server \"AIK_RUNTIME_***%s\": %v", utils.AnonymizeToken(server.AikidoConfig.Token), err)
-		return err
-	}
-
-	setCloudConfig(server, cloudConfig)
-	return nil
-}
-
-func RefreshCloudConfigForAllServers(timeout time.Duration) {
-	for _, server := range globals.GetServers() {
-		err := RefreshCloudConfig(server, timeout)
-		if err != nil && status.Code(err) == codes.NotFound {
-			RegisterServer(server)
-		}
-	}
 }
 
 func OnUserEvent(server *ServerData, token string, id string, username string, ip string) {

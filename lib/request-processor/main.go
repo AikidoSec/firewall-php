@@ -73,7 +73,6 @@ func RequestProcessorInit(platformName string, serverPID int32) (initOk bool) {
 
 	if globals.EnvironmentConfig.PlatformName != "cli" {
 		grpc.Init()
-		grpc.StartCloudConfigRoutine()
 	}
 	if !zen_internals.Init() {
 		log.Error(nil, "Error initializing zen-internals library!")
