@@ -157,19 +157,27 @@ func ContextSetUserAgent(instance *instance.RequestProcessorInstance) {
 	ContextSetString(instance, C.CONTEXT_HEADER_USER_AGENT, &c.UserAgent)
 }
 
+func ContextSetTrustProxy(instance *instance.RequestProcessorInstance) {
+	c := GetContext(instance)
+	if c.TrustProxy != nil || c.Callback == nil {
+		return
+	}
+	trustProxy := c.Callback(instance, C.CONTEXT_TRUST_PROXY) == "true"
+	c.TrustProxy = &trustProxy
+}
+
 func ContextSetIp(instance *instance.RequestProcessorInstance) {
 	c := GetContext(instance)
 	if c.IP != nil {
 		return
 	}
-	if c.Callback == nil {
+	if c.Callback == nil || c.instance.GetCurrentServer() == nil {
 		return
 	}
 	remoteAddress := c.Callback(instance, C.CONTEXT_REMOTE_ADDRESS)
 	clientIpHeader := c.Callback(instance, C.CONTEXT_HEADER_CLIENT_IP)
 
-	server := c.instance.GetCurrentServer()
-	ip := utils.GetIpFromRequest(server, remoteAddress, clientIpHeader)
+	ip := utils.GetIpFromRequest(GetTrustProxy(instance), remoteAddress, clientIpHeader)
 	c.IP = &ip
 }
 
