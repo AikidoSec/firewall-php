@@ -54,3 +54,19 @@ If a URL segment matches a custom pattern, it will be replaced with `:param_name
 - URL: `/blog/aikido-foo-123-bar` → Route: `/blog/:org_id` (if "org_id" matcher is registered)
 
 If no custom matcher matches, Zen falls back to its default matchers (numbers, UUIDs, dates, etc.).
+
+## Use the matched route template
+
+When your router knows the path template, call `\aikido\set_route_template(string $path): bool` after matching the request. Pass the configured path with its placeholders. For example, Zen groups requests matching `/articles/{slug}` under `/articles/:slug` in route discovery.
+
+With Symfony Routing, look up the matched route in the same collection used by the dispatcher.
+
+```php
+$match = $matcher->match($request->getPathInfo());
+$route = $routes->get($match['_route']);
+if ($route !== null && function_exists('aikido\\set_route_template')) {
+    \aikido\set_route_template($route->getPath());
+}
+```
+
+The template applies to route discovery for the current request. The function returns `true` when Zen accepts the path. On requests without a template, Zen uses its usual parameter matchers.

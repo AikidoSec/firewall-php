@@ -13,6 +13,7 @@ type RequestShutdownParams struct {
 	Method              string
 	Route               string
 	RouteParsed         string
+	RouteTemplate       string
 	StatusCode          int
 	User                string
 	UserAgent           string

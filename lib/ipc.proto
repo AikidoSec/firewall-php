@@ -89,6 +89,7 @@ message RequestMetadataShutdown {
   bool rateLimited = 13;
   bool isWebScanner = 14;
   bool shouldDiscoverRoute = 15;
+  string routeTemplate = 16;
 }
 
 message MiddlewareInstalledInfo {

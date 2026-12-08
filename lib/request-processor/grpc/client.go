@@ -165,6 +165,7 @@ func OnRequestShutdown(params RequestShutdownParams) {
 		Method:              params.Method,
 		Route:               params.Route,
 		RouteParsed:         params.RouteParsed,
+		RouteTemplate:       params.RouteTemplate,
 		StatusCode:          int32(params.StatusCode),
 		User:                params.User,
 		UserAgent:           params.UserAgent,

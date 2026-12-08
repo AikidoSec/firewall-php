@@ -148,6 +148,14 @@ namespace aikido {
     }
 
     /**
+     * Pass the router's configured path after matching the current request.
+     * Zen uses the template to group requests in route discovery.
+     */
+    function set_route_template(string $path): bool
+    {
+    }
+
+    /**
      * Call at the start of each request when running in a persistent worker
      * (FrankenPHP worker mode, Laravel Octane).
      *

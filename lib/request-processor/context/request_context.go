@@ -7,13 +7,18 @@ import (
 	"main/globals"
 	"main/instance"
 	"main/log"
+	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 	"unsafe"
 )
 
 type CallbackFunction func(*instance.RequestProcessorInstance, int) string
 
 const maxCustomEventsPerRequest = 25
+
+var routePlaceholder = regexp.MustCompile(`\{!?([\pL\pN\pM_]+)\}`)
 
 /* Request level context cache (changes on each PHP request) */
 type RequestContextData struct {
@@ -22,6 +27,7 @@ type RequestContextData struct {
 	Method                        *string
 	Route                         *string
 	RouteParsed                   *string
+	RouteTemplate                 string
 	URL                           *string
 	StatusCode                    *int
 	IP                            *string
@@ -126,6 +132,21 @@ func GetMethod(instance *instance.RequestProcessorInstance) string {
 func GetRoute(instance *instance.RequestProcessorInstance) string {
 	ctx := GetContext(instance)
 	return GetFromCache(instance, ContextSetRoute, &ctx.Route)
+}
+
+func SetRouteTemplate(instance *instance.RequestProcessorInstance, path string) bool {
+	ctx := GetContext(instance)
+	if ctx == nil || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") ||
+		strings.ContainsAny(path, "?#") || strings.ContainsFunc(path, unicode.IsControl) || !utf8.ValidString(path) {
+		return false
+	}
+
+	path = strings.TrimRight(path, "/")
+	if path == "" {
+		path = "/"
+	}
+	ctx.RouteTemplate = routePlaceholder.ReplaceAllString(strings.Clone(path), ":$1")
+	return true
 }
 
 func GetIp(instance *instance.RequestProcessorInstance) string {

@@ -44,6 +44,7 @@ bool RequestProcessor::Init() {
     this->requestProcessorContextInitFn = (RequestProcessorContextInitFn)dlsym(libHandle, "RequestProcessorContextInit");
     this->requestProcessorConfigUpdateFn = (RequestProcessorConfigUpdateFn)dlsym(libHandle, "RequestProcessorConfigUpdate");
     this->requestProcessorSetUserFn = (RequestProcessorSetUserFn)dlsym(libHandle, "RequestProcessorSetUser");
+    this->requestProcessorSetRouteTemplateFn = (RequestProcessorSetRouteTemplateFn)dlsym(libHandle, "RequestProcessorSetRouteTemplate");
     this->requestProcessorOnEventFn = (RequestProcessorOnEventFn)dlsym(libHandle, "RequestProcessorOnEvent");
     this->requestProcessorGetBlockingModeFn = (RequestProcessorGetBlockingModeFn)dlsym(libHandle, "RequestProcessorGetBlockingMode");
     this->requestProcessorReportStatsFn = (RequestProcessorReportStats)dlsym(libHandle, "RequestProcessorReportStats");
@@ -156,6 +157,13 @@ bool RequestProcessorInstance::SetUser(const std::string& id, const std::string&
     }
 
     return requestProcessor.requestProcessorSetUserFn(this->requestProcessorInstance, GoCreateString(id), GoCreateString(username));
+}
+
+bool RequestProcessorInstance::SetRouteTemplate(GoString path) {
+    if (!requestInitialized || !requestProcessorInstance || !requestProcessor.requestProcessorSetRouteTemplateFn) {
+        return false;
+    }
+    return requestProcessor.requestProcessorSetRouteTemplateFn(requestProcessorInstance, path);
 }
 
 void RequestProcessorInstance::SendPreRequestEvent() {

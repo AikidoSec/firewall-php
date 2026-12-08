@@ -48,6 +48,7 @@ func OnPostRequest(instance *instance.RequestProcessorInstance) string {
 			Method:         context.GetMethod(instance),
 			Route:          context.GetRoute(instance),
 			RouteParsed:    context.GetParsedRoute(instance),
+			RouteTemplate:  context.GetContext(instance).RouteTemplate,
 			StatusCode:     context.GetStatusCode(instance),
 			User:           context.GetUserId(instance),
 			UserAgent:      context.GetUserAgent(instance),

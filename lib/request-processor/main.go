@@ -133,6 +133,11 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	return context.Init(instancePtr, GoContextCallback)
 }
 
+//export RequestProcessorSetRouteTemplate
+func RequestProcessorSetRouteTemplate(instancePtr unsafe.Pointer, path string) bool {
+	return context.SetRouteTemplate(instance.GetInstance(instancePtr), path)
+}
+
 //export RequestProcessorSetUser
 func RequestProcessorSetUser(instancePtr unsafe.Pointer, id string, username string) (ok bool) {
 	instance := instance.GetInstance(instancePtr)
