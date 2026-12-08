@@ -44,7 +44,7 @@ bool RequestProcessor::Init() {
     this->requestProcessorContextInitFn = (RequestProcessorContextInitFn)dlsym(libHandle, "RequestProcessorContextInit");
     this->requestProcessorConfigUpdateFn = (RequestProcessorConfigUpdateFn)dlsym(libHandle, "RequestProcessorConfigUpdate");
     this->requestProcessorSetUserFn = (RequestProcessorSetUserFn)dlsym(libHandle, "RequestProcessorSetUser");
-    symfonyMatchFn = (RequestProcessorSymfonyMatchFn)dlsym(libHandle, "RequestProcessorSymfonyMatch");
+    symfonyMatchFn = (RequestProcessorSetSymfonyRouteFn)dlsym(libHandle, "RequestProcessorSetSymfonyRoute");
     this->requestProcessorOnEventFn = (RequestProcessorOnEventFn)dlsym(libHandle, "RequestProcessorOnEvent");
     this->requestProcessorGetBlockingModeFn = (RequestProcessorGetBlockingModeFn)dlsym(libHandle, "RequestProcessorGetBlockingMode");
     this->requestProcessorReportStatsFn = (RequestProcessorReportStats)dlsym(libHandle, "RequestProcessorReportStats");
@@ -159,12 +159,11 @@ bool RequestProcessorInstance::SetUser(const std::string& id, const std::string&
     return requestProcessor.requestProcessorSetUserFn(this->requestProcessorInstance, GoCreateString(id), GoCreateString(username));
 }
 
-bool RequestProcessorInstance::SymfonyMatch(GoString path, GoString baseUrl, GoString route, GoString subject, std::vector<SymfonyRouteCapture>& captures) {
+bool RequestProcessorInstance::SymfonyMatch(GoString path, GoString baseUrl, GoString route) {
     if (!requestInitialized || !requestProcessorInstance || !requestProcessor.symfonyMatchFn) {
         return false;
     }
-    GoSlice groups{captures.data(), static_cast<GoInt>(captures.size()), static_cast<GoInt>(captures.size())};
-    return requestProcessor.symfonyMatchFn(requestProcessorInstance, path, baseUrl, route, subject, groups);
+    return requestProcessor.symfonyMatchFn(requestProcessorInstance, path, baseUrl, route);
 }
 
 void RequestProcessorInstance::SendPreRequestEvent() {

@@ -57,4 +57,6 @@ If no custom matcher matches, Zen falls back to its default matchers (numbers, U
 
 ## Symfony Routing
 
-On PHP 8.2 and later, Zen recognizes Symfony 7.4's `UrlMatcher` and `CompiledUrlMatcher` automatically. For example, requests matching `/articles/{slug}` appear together as `/articles/:slug` in route discovery. With a compiled matcher, the reported path includes the parameters present in the URL.
+On PHP 8.2 and later, Zen recognizes Symfony 7.4's `UrlMatcher` and `CompiledUrlMatcher` automatically. For example, requests matching `/articles/{slug}` appear together as `/articles/:slug` in route discovery. For a compiled matcher, rebuild the Symfony routing cache with the Zen extension enabled in the PHP process that warms the cache.
+
+Zen uses its usual URL matching for older caches and when several templates share the same Symfony route name and locale.

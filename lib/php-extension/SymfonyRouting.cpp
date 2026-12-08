@@ -3,7 +3,6 @@
 #if PHP_VERSION_ID >= 80200
 extern "C" {
 #include "Zend/zend_observer.h"
-#include "ext/pcre/php_pcre.h"
 }
 
 namespace {
@@ -44,84 +43,114 @@ GoString phpString(zval* value) {
     return {Z_STRVAL_P(value), static_cast<ptrdiff_t>(Z_STRLEN_P(value))};
 }
 
-// A warmed Symfony matcher keeps capture names but only PHP's regex engine knows their byte offsets.
-bool readCaptures(zval* regex, zval* subject, zval* vars, zval* matches, std::vector<SymfonyRouteCapture>& groups) {
-    if (!subject || !vars || !matches) {
-        return false;
+zval* entry(zval* array, zend_ulong index) {
+    return array && Z_TYPE_P(array) == IS_ARRAY ? zend_hash_index_find(Z_ARRVAL_P(array), index) : nullptr;
+}
+
+std::string templateKey(zend_string* name, zval* locale = nullptr) {
+    std::string key(ZSTR_VAL(name), ZSTR_LEN(name));
+    if (locale && Z_TYPE_P(locale) == IS_STRING) {
+        key.push_back('\0');
+        key.append(Z_STRVAL_P(locale), Z_STRLEN_P(locale));
     }
-    auto expected = zend_hash_str_find(Z_ARRVAL_P(matches), ZEND_STRL("MARK"));
-    auto previousError = PCRE_G(error_code);
-    auto pattern = pcre_get_compiled_regex_cache(Z_STR_P(regex));
-    zval result, offsets;
-    ZVAL_UNDEF(&offsets);
-    constexpr zend_long offsetCapture = 256; // PHP's PREG_OFFSET_CAPTURE
-    if (pattern) {
-#if PHP_VERSION_ID >= 80400
-        php_pcre_match_impl(pattern, Z_STR_P(subject), &result, &offsets, false, offsetCapture, 0);
-#else
-        php_pcre_match_impl(pattern, Z_STR_P(subject), &result, &offsets, 0, 1, offsetCapture, 0);
-#endif
+    return key;
+}
+
+// Symfony only indexes dynamic routes by integer regex marks. Its dumper serializes
+// seven fields per row, so this extra row survives a cache rebuild without entering a match.
+constexpr char templateTable[] = "aikido.route_templates";
+
+void cacheTemplates(zend_execute_data* frame, zval* result) {
+    auto dynamic = entry(result, 3);
+    auto collection = property(&frame->This, "Symfony\\Component\\Routing\\Matcher\\Dumper\\MatcherDumper", "routes");
+    auto routes = property(collection, "Symfony\\Component\\Routing\\RouteCollection", "routes");
+    if (!dynamic || Z_TYPE_P(dynamic) != IS_ARRAY || !routes || Z_TYPE_P(routes) != IS_ARRAY) {
+        return;
     }
-    PCRE_G(error_code) = previousError;
-    auto actual = Z_TYPE(offsets) == IS_ARRAY ? zend_hash_str_find(Z_ARRVAL(offsets), ZEND_STRL("MARK")) : nullptr;
-    bool ok = expected && Z_TYPE_P(expected) == IS_STRING && actual && Z_TYPE_P(actual) == IS_STRING &&
-              zend_string_equals(Z_STR_P(expected), Z_STR_P(actual));
-    if (ok) {
-        zend_ulong i;
-        zval* name;
-        ZEND_HASH_FOREACH_NUM_KEY_VAL(Z_ARRVAL_P(vars), i, name) {
-            auto pair = zend_hash_index_find(Z_ARRVAL(offsets), i + 1);
-            if (!pair) {
-                continue;
-            }
-            auto value = Z_TYPE_P(pair) == IS_ARRAY ? zend_hash_index_find(Z_ARRVAL_P(pair), 0) : nullptr;
-            auto pos = Z_TYPE_P(pair) == IS_ARRAY ? zend_hash_index_find(Z_ARRVAL_P(pair), 1) : nullptr;
-            if (Z_TYPE_P(name) != IS_STRING || !value || Z_TYPE_P(value) != IS_STRING || !pos || Z_TYPE_P(pos) != IS_LONG) {
-                ok = false;
-                break;
-            }
-            groups.push_back({Z_STRVAL_P(name), Z_LVAL_P(pos), Z_STRLEN_P(value)});
-        } ZEND_HASH_FOREACH_END();
+    zval templates, row, bucket;
+    array_init(&templates);
+    zend_string* name;
+    zend_ulong index;
+    zval* route;
+    ZEND_HASH_FOREACH_KEY_VAL(Z_ARRVAL_P(routes), index, name, route) {
+        auto path = property(route, "Symfony\\Component\\Routing\\Route", "path");
+        auto defaults = property(route, "Symfony\\Component\\Routing\\Route", "defaults");
+        if (!path || Z_TYPE_P(path) != IS_STRING || !defaults || Z_TYPE_P(defaults) != IS_ARRAY) {
+            continue;
+        }
+        auto canonical = zend_hash_str_find(Z_ARRVAL_P(defaults), ZEND_STRL("_canonical_route"));
+        std::string key;
+        if (canonical && Z_TYPE_P(canonical) == IS_STRING) {
+            key = templateKey(Z_STR_P(canonical), zend_hash_str_find(Z_ARRVAL_P(defaults), ZEND_STRL("_locale")));
+        } else {
+            key = name ? templateKey(name) : std::to_string(static_cast<zend_long>(index));
+        }
+        auto previous = zend_symtable_str_find(Z_ARRVAL(templates), key.data(), key.size());
+        if (!previous) {
+            Z_TRY_ADDREF_P(path);
+            zend_symtable_str_update(Z_ARRVAL(templates), key.data(), key.size(), path);
+        } else if (Z_TYPE_P(previous) == IS_STRING && !zend_string_equals(Z_STR_P(previous), Z_STR_P(path))) {
+            zval_ptr_dtor(previous);
+            ZVAL_NULL(previous);
+        }
+    } ZEND_HASH_FOREACH_END();
+    array_init(&row);
+    add_next_index_zval(&row, &templates);
+    for (int i = 1; i < 7; ++i) {
+        add_next_index_null(&row);
     }
-    zval_ptr_dtor(&offsets);
-    return ok;
+    array_init(&bucket);
+    add_next_index_zval(&bucket, &row);
+    SEPARATE_ARRAY(result);
+    dynamic = entry(result, 3);
+    SEPARATE_ARRAY(dynamic);
+    zend_hash_str_update(Z_ARRVAL_P(dynamic), ZEND_STRL(templateTable), &bucket);
+}
+
+zval* cachedTemplate(zend_execute_data* frame, zval* attributes, zend_string* name) {
+    auto dynamic = property(&frame->This, compiledMatcher, "dynamicRoutes");
+    auto bucket = dynamic && Z_TYPE_P(dynamic) == IS_ARRAY ? zend_hash_str_find(Z_ARRVAL_P(dynamic), ZEND_STRL(templateTable)) : nullptr;
+    auto templates = entry(entry(bucket, 0), 0);
+    if (!templates || Z_TYPE_P(templates) != IS_ARRAY) {
+        return nullptr;
+    }
+    auto key = templateKey(name, zend_hash_str_find(Z_ARRVAL_P(attributes), ZEND_STRL("_locale")));
+    auto path = zend_symtable_str_find(Z_ARRVAL_P(templates), key.data(), key.size());
+    return path ? path : zend_symtable_find(Z_ARRVAL_P(templates), name);
 }
 
 void onMatch(zend_execute_data* frame, zval* result) {
     auto& processor = AIKIDO_GLOBAL(requestProcessorInstance);
     auto& cache = AIKIDO_GLOBAL(requestCache);
-    if (!result || Z_TYPE_P(result) != IS_ARRAY || !zend_hash_str_exists(Z_ARRVAL_P(result), ZEND_STRL("_route")) ||
-        cache.hasSymfonyRoute || !processor.IsRequestInitialized() || IsAikidoDisabledOrBypassed()) {
+    if (!result || Z_TYPE_P(result) != IS_ARRAY || cache.hasSymfonyRoute || !processor.IsRequestInitialized() || IsAikidoDisabledOrBypassed()) {
         return;
     }
     auto path = local(frame, "pathinfo", IS_STRING);
     auto context = property(&frame->This, urlMatcher, "context");
     auto base = property(context, "Symfony\\Component\\Routing\\RequestContext", "baseUrl");
-    zval *route = nullptr, *subject = nullptr;
-    std::vector<SymfonyRouteCapture> groups;
-    if (zend_string_equals_literal(frame->func->common.function_name, "matchCollection")) {
-        route = property(local(frame, "route", IS_OBJECT), "Symfony\\Component\\Routing\\Route", "path");
-    } else if (auto regex = local(frame, "regex", IS_STRING)) {
-        subject = local(frame, "matchedPathinfo", IS_STRING);
-        if (!readCaptures(regex, subject, local(frame, "vars", IS_ARRAY), local(frame, "matches", IS_ARRAY), groups)) {
-            return;
-        }
-    } else {
-        auto routes = property(&frame->This, compiledMatcher, "staticRoutes");
-        auto key = local(frame, "trimmedPathinfo", IS_STRING);
-        if (!routes || Z_TYPE_P(routes) != IS_ARRAY || !key || !zend_hash_exists(Z_ARRVAL_P(routes), Z_STR_P(key))) {
-            return;
-        }
-        route = key;
+    auto name = zend_hash_str_find(Z_ARRVAL_P(result), ZEND_STRL("_route"));
+    if (!name || Z_TYPE_P(name) != IS_STRING) {
+        return;
     }
-    cache.hasSymfonyRoute = processor.SymfonyMatch(phpString(path), phpString(base), phpString(route), phpString(subject), groups);
+    auto route = zend_string_equals_literal(frame->func->common.function_name, "matchCollection")
+        ? property(local(frame, "route", IS_OBJECT), "Symfony\\Component\\Routing\\Route", "path")
+        : cachedTemplate(frame, result, Z_STR_P(name));
+    if (route && Z_TYPE_P(route) == IS_STRING) {
+        cache.hasSymfonyRoute = processor.SymfonyMatch(phpString(path), phpString(base), phpString(route));
+    }
 }
 
 zend_observer_fcall_handlers matcherHandlers(zend_execute_data* frame) {
     const auto& fn = frame->func->common;
-    if (frame->func->type == ZEND_USER_FUNCTION && fn.scope && fn.function_name &&
-        ((zend_string_equals_literal(fn.function_name, "matchCollection") && zend_string_equals_cstr(fn.scope->name, urlMatcher, sizeof(urlMatcher) - 1)) ||
-         (zend_string_equals_literal(fn.function_name, "doMatch") && zend_string_equals_cstr(fn.scope->name, compiledMatcher, sizeof(compiledMatcher) - 1)))) {
+    if (frame->func->type != ZEND_USER_FUNCTION || !fn.scope || !fn.function_name) {
+        return {nullptr, nullptr};
+    }
+    if (zend_string_equals_literal(fn.function_name, "getCompiledRoutes") &&
+        zend_string_equals_literal(fn.scope->name, "Symfony\\Component\\Routing\\Matcher\\Dumper\\CompiledUrlMatcherDumper")) {
+        return {nullptr, cacheTemplates};
+    }
+    if ((zend_string_equals_literal(fn.function_name, "matchCollection") && zend_string_equals_cstr(fn.scope->name, urlMatcher, sizeof(urlMatcher) - 1)) ||
+        (zend_string_equals_literal(fn.function_name, "doMatch") && zend_string_equals_cstr(fn.scope->name, compiledMatcher, sizeof(compiledMatcher) - 1))) {
         return {nullptr, onMatch};
     }
     return {nullptr, nullptr};
@@ -131,8 +160,6 @@ zend_observer_fcall_handlers matcherHandlers(zend_execute_data* frame) {
 
 void ObserveSymfonyRouting() {
 #if PHP_VERSION_ID >= 80200
-    if (AIKIDO_GLOBAL(sapi_name) != "cli") {
-        zend_observer_fcall_register(matcherHandlers);
-    }
+    zend_observer_fcall_register(matcherHandlers);
 #endif
 }

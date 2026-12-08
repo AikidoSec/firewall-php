@@ -1029,9 +1029,9 @@ jobs:
         if: matrix.arch == 'x86_64' && matrix.server == 'php-built-in' && (matrix.php_version == '8.2' || matrix.php_version == '8.4')
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends composer
+          apt-get install -y --no-install-recommends composer unzip
           composer install --working-dir=tests/frameworks/symfony --no-interaction --no-plugins --no-scripts
-          AIKIDO_DISABLE=1 php tests/frameworks/symfony/warm_cache.php
+          php tests/frameworks/symfony/warm_cache.php
           python3 tools/run_server_tests.py tests/frameworks/symfony tests/testlib --test test_route_template
 
   test_php_ubuntu_zts:

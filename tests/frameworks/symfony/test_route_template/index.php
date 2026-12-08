@@ -20,7 +20,8 @@ try {
         $matcher = new UrlMatcher(require dirname(__DIR__).'/routes.php', $context);
         $match = $matcher->match($request->getPathInfo());
     }
-    echo $match['_route'];
+    header('Content-Type: application/json');
+    echo json_encode($match, JSON_THROW_ON_ERROR);
 } catch (ResourceNotFoundException $e) {
     echo 'fallback';
 }
