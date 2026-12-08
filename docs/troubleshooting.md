@@ -23,7 +23,7 @@ By default, the shared agent writes its main log to `/var/log/aikido-<version>/a
 cat /var/log/aikido-*/aikido-agent-*-main.log
 ```
 
-To disable the main log file, set `AIKIDO_DISK_LOGS=false` or `0` in the environment of the service that starts the shared agent. The setting takes effect the next time the agent starts. An individual site's `.env` or PHP-FPM pool settings apply only to that site's logging.
+To disable the main log file, set `AIKIDO_DISK_LOGS=false` or `0` in the environment of the service that starts the shared agent. The setting takes effect the next time the agent starts.
 
 Additional disk logs are disabled by default. Check your PHP, web server, or container logs for Zen warnings and errors.
 
