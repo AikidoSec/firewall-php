@@ -34,11 +34,11 @@ func (s *GrpcServer) OnConfig(ctx context.Context, req *protos.Config) (*protos.
 
 	server := globals.GetServer(ServerKey{Token: token, ServerPID: req.GetServerPid()})
 	if server != nil {
-		log.Debugf(server.Logger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping config update (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(token), req.GetRequestProcessorPid(), req.GetServerPid())
+		log.Debugf(server.Logger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping config update (server PID: %d)", utils.AnonymizeToken(token), req.GetServerPid())
 		return &protos.Empty{}, nil
 	}
 
-	server_utils.Register(ServerKey{Token: token, ServerPID: req.GetServerPid()}, req.GetRequestProcessorPid(), req)
+	server_utils.Register(ServerKey{Token: token, ServerPID: req.GetServerPid()}, req)
 	return &protos.Empty{}, nil
 }
 

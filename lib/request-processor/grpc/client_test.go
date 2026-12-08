@@ -52,7 +52,6 @@ func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	t.Cleanup(func() { client = previousClient })
 	previousEnv := globals.EnvironmentConfig
 	globals.EnvironmentConfig.ServerPID = 42
-	globals.EnvironmentConfig.RequestProcessorPID = 123
 	t.Cleanup(func() { globals.EnvironmentConfig = previousEnv })
 
 	config := aikido_types.AikidoConfigData{Token: "AIK_RECOVERY", PlatformName: "fpm-fcgi", Packages: map[string]string{"app/example": "1.2.3"}}
@@ -87,7 +86,6 @@ func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
 	require.Equal(t, config.Token, agent.configs[0].Token)
 	require.Equal(t, config.PlatformName, agent.configs[0].PlatformName)
 	require.Equal(t, globals.EnvironmentConfig.ServerPID, agent.configs[0].ServerPid)
-	require.Equal(t, globals.EnvironmentConfig.RequestProcessorPID, agent.configs[0].RequestProcessorPid)
 	require.Equal(t, 2, agent.successfulPolls)
 	require.EqualValues(t, 42, worker.CloudConfig.ConfigUpdatedAt)
 	require.Equal(t, 1, worker.CloudConfig.Block)

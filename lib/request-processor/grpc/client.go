@@ -82,7 +82,6 @@ func SendAikidoConfig(server *ServerData) {
 		LocalhostAllowedByDefault: server.AikidoConfig.LocalhostAllowedByDefault,
 		CollectApiSchema:          server.AikidoConfig.CollectApiSchema,
 		Sse:                       server.AikidoConfig.Sse,
-		RequestProcessorPid:       globals.EnvironmentConfig.RequestProcessorPID,
 	})
 	if err != nil {
 		log.Warnf(nil, "Could not send Aikido Config: %v", err)

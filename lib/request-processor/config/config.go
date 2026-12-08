@@ -8,7 +8,6 @@ import (
 	"main/instance"
 	"main/log"
 	"main/utils"
-	"os"
 	"time"
 )
 
@@ -70,7 +69,6 @@ func initializeServer(server *ServerData) {
 
 func Init(platformName string, serverPID int32) {
 	globals.EnvironmentConfig.ServerPID = serverPID
-	globals.EnvironmentConfig.RequestProcessorPID = int32(os.Getpid())
 	globals.EnvironmentConfig.PlatformName = platformName
 }
 

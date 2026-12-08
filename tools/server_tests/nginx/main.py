@@ -5,6 +5,7 @@ import pwd
 import psutil
 import time
 import glob
+from pathlib import Path
 
 nginx_global_conf = "/etc/nginx/nginx.conf"
 if os.path.exists('/etc/alpine-release'):
@@ -170,6 +171,10 @@ def php_fpm_create_conf_file(test_dir, test_name, user, env):
     for e in env:
         php_fpm_config += f"env[%s] = %s\n" % (e, env[e])
         
+    pool_settings = Path(test_dir) / "fpm-pool.conf"
+    if pool_settings.is_file():
+        php_fpm_config += pool_settings.read_text()
+
     php_fpm_config_file_path = os.path.join(php_fpm_config_dir, f"{test_name}.conf")
     with open(php_fpm_config_file_path, "w") as fpm_file:
         fpm_file.write(php_fpm_config)

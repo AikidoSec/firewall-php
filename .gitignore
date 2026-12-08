@@ -45,6 +45,7 @@ tools/server_tests/apache/__pycache__/*.pyc
 tools/server_tests/nginx/__pycache__/*.pyc
 tools/server_tests/php_built_in/__pycache__/*.pyc
 tests/server/**/*.conf
+!tests/server/**/fpm-pool.conf
 
 
 # Covers JetBrains IDEs: IntelliJ, GoLand, RubyMine, PhpStorm, AppCode, PyCharm, CLion, Android Studio, WebStorm and Rider

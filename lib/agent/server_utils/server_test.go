@@ -35,13 +35,13 @@ func TestRegistrationSendsStartEventWhenPIDIsReused(t *testing.T) {
 	key := aikido_types.ServerKey{Token: "AIK_RUNTIME_PID_REUSE", ServerPID: 123}
 	config := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
 	t.Cleanup(func() { Unregister(key) })
-	Register(key, 123, config)
-	Register(key, 123, config)
+	Register(key, config)
+	Register(key, config)
 	if got := starts.Load(); got != 1 {
 		t.Fatalf("got %d start events for the same running process, want 1", got)
 	}
 	Unregister(key)
-	Register(key, 123, config)
+	Register(key, config)
 	if got := starts.Load(); got != 2 {
 		t.Fatalf("got %d start events after PID reuse, want 2", got)
 	}
@@ -84,7 +84,7 @@ func TestRegisterDoesNotBlockServerLookupsDuringCloudRequest(t *testing.T) {
 
 	registerDone := make(chan struct{})
 	go func() {
-		Register(serverKey, 54321, request)
+		Register(serverKey, request)
 		close(registerDone)
 	}()
 

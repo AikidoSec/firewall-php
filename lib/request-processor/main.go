@@ -80,10 +80,9 @@ func RequestProcessorInit(platformName string, serverPID int32) (initOk bool) {
 		return false
 	}
 
-	log.Debugf(nil, "Aikido Request Processor v%s (server PID: %d, request processor PID: %d) started in \"%s\" mode!",
+	log.Debugf(nil, "Aikido Request Processor v%s (server PID: %d) started in \"%s\" mode!",
 		globals.Version,
 		globals.EnvironmentConfig.ServerPID,
-		globals.EnvironmentConfig.RequestProcessorPID,
 		globals.EnvironmentConfig.PlatformName,
 	)
 	return true
