@@ -72,6 +72,12 @@ typedef struct {
     int   len;
 } CallbackResult;
 
+typedef struct {
+    const char *name;
+    long long offset;
+    size_t length;
+} SymfonyRouteCapture;
+
 typedef CallbackResult (*ContextCallback)(int);
 
 static CallbackResult call(ContextCallback callback, int callback_id) {

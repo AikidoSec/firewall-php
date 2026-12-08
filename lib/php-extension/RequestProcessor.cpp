@@ -44,7 +44,7 @@ bool RequestProcessor::Init() {
     this->requestProcessorContextInitFn = (RequestProcessorContextInitFn)dlsym(libHandle, "RequestProcessorContextInit");
     this->requestProcessorConfigUpdateFn = (RequestProcessorConfigUpdateFn)dlsym(libHandle, "RequestProcessorConfigUpdate");
     this->requestProcessorSetUserFn = (RequestProcessorSetUserFn)dlsym(libHandle, "RequestProcessorSetUser");
-    this->requestProcessorSetRouteTemplateFn = (RequestProcessorSetRouteTemplateFn)dlsym(libHandle, "RequestProcessorSetRouteTemplate");
+    symfonyMatchFn = (RequestProcessorSymfonyMatchFn)dlsym(libHandle, "RequestProcessorSymfonyMatch");
     this->requestProcessorOnEventFn = (RequestProcessorOnEventFn)dlsym(libHandle, "RequestProcessorOnEvent");
     this->requestProcessorGetBlockingModeFn = (RequestProcessorGetBlockingModeFn)dlsym(libHandle, "RequestProcessorGetBlockingMode");
     this->requestProcessorReportStatsFn = (RequestProcessorReportStats)dlsym(libHandle, "RequestProcessorReportStats");
@@ -159,11 +159,12 @@ bool RequestProcessorInstance::SetUser(const std::string& id, const std::string&
     return requestProcessor.requestProcessorSetUserFn(this->requestProcessorInstance, GoCreateString(id), GoCreateString(username));
 }
 
-bool RequestProcessorInstance::SetRouteTemplate(GoString path) {
-    if (!requestInitialized || !requestProcessorInstance || !requestProcessor.requestProcessorSetRouteTemplateFn) {
+bool RequestProcessorInstance::SymfonyMatch(GoString path, GoString baseUrl, GoString route, GoString subject, std::vector<SymfonyRouteCapture>& captures) {
+    if (!requestInitialized || !requestProcessorInstance || !requestProcessor.symfonyMatchFn) {
         return false;
     }
-    return requestProcessor.requestProcessorSetRouteTemplateFn(requestProcessorInstance, path);
+    GoSlice groups{captures.data(), static_cast<GoInt>(captures.size()), static_cast<GoInt>(captures.size())};
+    return requestProcessor.symfonyMatchFn(requestProcessorInstance, path, baseUrl, route, subject, groups);
 }
 
 void RequestProcessorInstance::SendPreRequestEvent() {

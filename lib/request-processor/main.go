@@ -133,9 +133,13 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	return context.Init(instancePtr, GoContextCallback)
 }
 
-//export RequestProcessorSetRouteTemplate
-func RequestProcessorSetRouteTemplate(instancePtr unsafe.Pointer, path string) bool {
-	return context.SetRouteTemplate(instance.GetInstance(instancePtr), path)
+//export RequestProcessorSymfonyMatch
+func RequestProcessorSymfonyMatch(instancePtr unsafe.Pointer, path, baseURL, route, subject string, groups []C.SymfonyRouteCapture) bool {
+	captures := make([]context.RouteCapture, len(groups))
+	for i, group := range groups {
+		captures[i] = context.RouteCapture{Name: C.GoString(group.name), Offset: int(group.offset), Length: int(group.length)}
+	}
+	return context.SetSymfonyRoute(instance.GetInstance(instancePtr), path, baseURL, route, subject, captures)
 }
 
 //export RequestProcessorSetUser
