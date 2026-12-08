@@ -17,7 +17,7 @@ Test from the same environment where your app runs and follow the instructions o
 
 ## Check logs for errors
 
-Disk logging is off by default. When you start the agent with `AIKIDO_DISK_LOGS=1`, it writes its main log to `/var/log/aikido-<version>/aikido-agent-*-main.log`:
+Disk logging is off by default. To enable the shared main log, start the agent directly with `AIKIDO_DISK_LOGS=1` before starting PHP. The agent writes its main log to `/var/log/aikido-<version>/aikido-agent-*-main.log`:
 
 ```sh
 cat /var/log/aikido-*/aikido-agent-*-main.log

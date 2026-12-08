@@ -16,10 +16,8 @@ bool Agent::Init() {
         nullptr
     };
 
-    char enableDiskLogs[] = "AIKIDO_DISK_LOGS=1";
-    char* agentEnv[] = {AIKIDO_GLOBAL(disk_logs) ? enableDiskLogs : nullptr, nullptr};
     pid_t agentPid;
-    int status = posix_spawn(&agentPid, aikidoAgentPath.c_str(), nullptr, nullptr, argv, agentEnv);
+    int status = posix_spawn(&agentPid, aikidoAgentPath.c_str(), nullptr, nullptr, argv, nullptr);
     if (status != 0) {
         AIKIDO_LOG_ERROR("Failed to start Aikido Agent process: %s\n", strerror(status));
         return false;
