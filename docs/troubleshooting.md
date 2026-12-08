@@ -17,23 +17,11 @@ Test from the same environment where your app runs and follow the instructions o
 
 ## Check logs for errors
 
-Disk logging is off by default. To enable the shared main log, start the agent directly with `AIKIDO_DISK_LOGS=1` before starting PHP. The agent writes its main log to `/var/log/aikido-<version>/aikido-agent-*-main.log`:
+By default, Zen writes warnings and errors to your PHP, web server, or container logs. If you use PHP-FPM, set [`catch_workers_output = yes`](https://www.php.net/manual/en/install.fpm.configuration.php) in the pool configuration and restart PHP-FPM to capture worker output.
 
-```sh
-cat /var/log/aikido-*/aikido-agent-*-main.log
-```
+For additional troubleshooting, set `AIKIDO_DISK_LOGS=1` for your application and restart PHP. Zen writes log files under `/var/log/aikido-<version>/`. `AIKIDO_LOG_LEVEL` defaults to `WARN` and supports `DEBUG`, `INFO`, `WARN`, and `ERROR`.
 
-With the main log disabled, check your PHP, web server, or container logs for Zen warnings and errors.
-
-When using PHP-FPM, set [`catch_workers_output = yes`](https://www.php.net/manual/en/install.fpm.configuration.php) in the PHP-FPM pool configuration and restart PHP-FPM so Zen warnings and errors are included in its logs. This setting is disabled by default.
-
-For additional troubleshooting, set `AIKIDO_DISK_LOGS=1`. Zen will then write additional logs under `/var/log/aikido-<version>/`. `AIKIDO_LOG_LEVEL` controls which messages are included, defaults to `WARN`, and supports `DEBUG`, `INFO`, `WARN`, and `ERROR`.
-
-Restart the service or container running your application after changing either `AIKIDO_DISK_LOGS` or `AIKIDO_LOG_LEVEL` so that every running process uses the new setting.
-
-```sh
-cat /var/log/aikido-*/*
-```
+To enable the shared agent’s main log, start the agent directly with `AIKIDO_DISK_LOGS=1` before starting PHP. The agent writes its main log to `/var/log/aikido-<version>/aikido-agent-*-main.log`.
 
 ## Check if Aikido module has enabled
 
