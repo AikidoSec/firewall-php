@@ -254,7 +254,7 @@ static int GetMaxBodyBytes(const std::vector<EnvGetterFn>& envGetters) {
     char* end;
     const long mib = std::strtol(value.c_str(), &end, 10);
     if (end != value.c_str() + value.size() || mib <= 0 || mib > INT_MAX / bytesPerMiB) {
-        return 20 * bytesPerMiB;
+        return INT_MAX;
     }
     return static_cast<int>(mib) * bytesPerMiB;
 }
