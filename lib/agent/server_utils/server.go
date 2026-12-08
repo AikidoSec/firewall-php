@@ -37,10 +37,10 @@ func Register(req *protos.Config) (*ServerData, bool) {
 	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
 	if exists {
 		globals.ServersMutex.Unlock()
-		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (request processor PID: %d, server PID: %d)", utils.AnonymizeToken(serverKey.Token), req.GetRequestProcessorPid(), serverKey.ServerPID)
+		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (server PID: %d)", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 		return server, false
 	}
-	log.Infof(log.MainLogger, "Client (request processor PID: %d) connected. Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", req.GetRequestProcessorPid(), utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
+	log.Infof(log.MainLogger, "Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
 	storeConfig(server, req)
 	for key, other := range globals.Servers {

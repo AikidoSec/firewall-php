@@ -72,7 +72,6 @@ func (c *configClient) subscriptionRequest(server *ServerData) *protos.Config {
 		LocalhostAllowedByDefault: server.AikidoConfig.LocalhostAllowedByDefault,
 		CollectApiSchema:          server.AikidoConfig.CollectApiSchema,
 		Sse:                       server.AikidoConfig.Sse,
-		RequestProcessorPid:       c.env.RequestProcessorPID,
 		Packages:                  server.AikidoConfig.Packages,
 	}
 }

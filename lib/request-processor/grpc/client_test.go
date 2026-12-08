@@ -52,7 +52,7 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		agent := &subscriptionAgent{}
-		c := &configClient{agent: agent, ctx: ctx, env: aikido_types.EnvironmentConfigData{ServerPID: 42, RequestProcessorPID: 123}}
+		c := &configClient{agent: agent, ctx: ctx, env: aikido_types.EnvironmentConfigData{ServerPID: 42}}
 		site := globals.NewServerData()
 		site.AikidoConfig = aikido_types.AikidoConfigData{Token: "AIK_TEST", PlatformName: "fpm-fcgi", Packages: map[string]string{"app/example": "1.2.3"}}
 
@@ -83,7 +83,6 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		require.Equal(t, site.AikidoConfig.Token, req.Token)
 		require.Equal(t, site.AikidoConfig.PlatformName, req.PlatformName)
 		require.Equal(t, c.env.ServerPID, req.ServerPid)
-		require.Equal(t, c.env.RequestProcessorPID, req.RequestProcessorPid)
 		require.Equal(t, site.AikidoConfig.Packages, req.Packages)
 		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 4}
 		synctest.Wait()

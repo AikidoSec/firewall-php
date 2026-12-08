@@ -8,7 +8,6 @@ import (
 	"main/instance"
 	"main/log"
 	"main/utils"
-	"os"
 )
 
 func UpdateToken(instance *instance.RequestProcessorInstance, token string) bool {
@@ -55,7 +54,6 @@ func ReloadAikidoConfig(instance *instance.RequestProcessorInstance, conf *Aikid
 
 func Init(platformName string, serverPID int32) {
 	globals.EnvironmentConfig.ServerPID = serverPID
-	globals.EnvironmentConfig.RequestProcessorPID = int32(os.Getpid())
 	globals.EnvironmentConfig.PlatformName = platformName
 }
 
