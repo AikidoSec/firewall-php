@@ -237,14 +237,6 @@ func updateAttackWaveCountsAndDetect(server *ServerData, isWebScanner bool, ip s
 	return true
 }
 
-func getRateLimitingValue(server *ServerData, method, route string) *RateLimitingValue {
-	rateLimitingDataForEndpoint, exists := server.RateLimitingMap[RateLimitingKey{Method: method, Route: route}]
-	if !exists {
-		return nil
-	}
-	return rateLimitingDataForEndpoint
-}
-
 func getWildcardRateLimitingValues(server *ServerData, method, route string) []*RateLimitingValue {
 	wildcardRatelimitingValues := []*RateLimitingValue{}
 
@@ -259,13 +251,8 @@ func getWildcardRateLimitingValues(server *ServerData, method, route string) []*
 	return wildcardRatelimitingValues
 }
 
-func getWildcardMatchingRateLimitingValues(server *ServerData, method, route, routeParsed string) []*RateLimitingValue {
-	rateLimitingDataArray := []*RateLimitingValue{}
-	wildcardMethodRateLimitingData := getRateLimitingValue(server, "*", routeParsed)
-	if wildcardMethodRateLimitingData != nil {
-		rateLimitingDataArray = append(rateLimitingDataArray, wildcardMethodRateLimitingData)
-	}
-	rateLimitingDataArray = append(rateLimitingDataArray, getWildcardRateLimitingValues(server, method, route)...)
+func getWildcardMatchingRateLimitingValues(server *ServerData, method, route string) []*RateLimitingValue {
+	rateLimitingDataArray := getWildcardRateLimitingValues(server, method, route)
 	rateLimitingDataArray = append(rateLimitingDataArray, getWildcardRateLimitingValues(server, "*", route)...)
 
 	slices.SortFunc(rateLimitingDataArray, func(i, j *RateLimitingValue) int {
@@ -280,13 +267,16 @@ func getRateLimitingDataForEndpoint(server *ServerData, method, route, routePars
 	defer server.RateLimitingMutex.RUnlock()
 
 	// Check for exact match first
-	rateLimitingDataMatch := getRateLimitingValue(server, method, routeParsed)
-	if rateLimitingDataMatch != nil {
-		return rateLimitingDataMatch
+	for _, m := range []string{method, "*"} {
+		for _, candidate := range []string{route, routeParsed} {
+			if endpoint := server.RateLimitingMap[RateLimitingKey{Method: m, Route: candidate}]; endpoint != nil {
+				return endpoint
+			}
+		}
 	}
 
 	// If no exact match, check for the most restrictive wildcard match
-	wildcardMatches := getWildcardMatchingRateLimitingValues(server, method, route, routeParsed)
+	wildcardMatches := getWildcardMatchingRateLimitingValues(server, method, route)
 	if len(wildcardMatches) == 0 {
 		return nil
 	}

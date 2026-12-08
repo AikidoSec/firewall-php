@@ -212,9 +212,7 @@ func ContextSetEndpointConfig(instance *instance.RequestProcessorInstance) {
 		return
 	}
 
-	method := GetMethod(instance)
-	route := GetParsedRoute(instance)
-	endpointConfig := utils.GetEndpointConfig(server, method, route)
+	endpointConfig := utils.GetEndpointConfig(server, GetMethod(instance), GetRoute(instance), GetParsedRoute(instance))
 	c.EndpointConfig = &endpointConfig
 }
 

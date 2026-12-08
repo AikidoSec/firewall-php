@@ -101,7 +101,7 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 	server.CloudConfig.WildcardEndpoints = map[string][]WildcardEndpointData{}
 
 	for _, ep := range cloudConfigFromAgent.Endpoints {
-		if utils.IsWildcardEndpoint(ep.Method, ep.Route) {
+		if strings.Contains(ep.Route, "*") {
 			storeWildcardEndpointConfig(server, ep)
 		} else {
 			storeEndpointConfig(server, ep)

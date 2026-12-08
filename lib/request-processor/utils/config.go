@@ -32,19 +32,21 @@ func GetWildcardEndpointsConfigs(server *ServerData, method string, route string
 	return matchedEndpointsData
 }
 
-func GetEndpointConfig(server *ServerData, method string, route string) *EndpointData {
+func GetEndpointConfig(server *ServerData, method, path, route string) *EndpointData {
 	if server == nil {
 		return nil
 	}
 	server.CloudConfigMutex.Lock()
 	defer server.CloudConfigMutex.Unlock()
 
-	endpointData, exists := server.CloudConfig.Endpoints[EndpointKey{Method: method, Route: route}]
-	if !exists {
-		return nil
+	for _, m := range []string{method, "*"} {
+		for _, candidate := range []string{path, route} {
+			if endpoint, ok := server.CloudConfig.Endpoints[EndpointKey{Method: m, Route: candidate}]; ok {
+				return &endpoint
+			}
+		}
 	}
-
-	return &endpointData
+	return nil
 }
 
 func GetCloudConfigUpdatedAt(server *ServerData) int64 {
