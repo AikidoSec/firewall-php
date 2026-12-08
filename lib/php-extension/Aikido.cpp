@@ -3,7 +3,18 @@
 
 ZEND_DECLARE_MODULE_GLOBALS(aikido)
 
+static ZEND_INI_DISP(aikido_token_displayer) {
+    php_printf("%s", (ini_entry->value && ZSTR_LEN(ini_entry->value)) ? "[redacted]" : "no value");
+}
+
+PHP_INI_BEGIN()
+    STD_PHP_INI_ENTRY_EX("aikido.token", "", PHP_INI_SYSTEM, OnUpdateString, ini_token,
+                         zend_aikido_globals, aikido_globals, aikido_token_displayer)
+PHP_INI_END()
+
 PHP_MINIT_FUNCTION(aikido) {
+    REGISTER_INI_ENTRIES();
+
     LoadProcessEnvironment();
 
     AIKIDO_GLOBAL(logger).Init();
@@ -30,6 +41,7 @@ PHP_MSHUTDOWN_FUNCTION(aikido) {
     AIKIDO_LOG_DEBUG("MSHUTDOWN started!\n");
 
     LogScopedUninit logScopedUninit;
+    UNREGISTER_INI_ENTRIES();
 
     if (AIKIDO_GLOBAL(disable) == true) {
         AIKIDO_LOG_INFO("MSHUTDOWN finished earlier because AIKIDO_DISABLE is set to 1!\n");
@@ -140,6 +152,7 @@ PHP_MINFO_FUNCTION(aikido) {
     php_info_print_table_start();
     php_info_print_table_row(2, "aikido support", "enabled");
     php_info_print_table_end();
+    DISPLAY_INI_ENTRIES();
 }
 
 static const zend_function_entry ext_functions[] = {
@@ -172,6 +185,7 @@ PHP_GINIT_FUNCTION(aikido) {
     aikido_globals->checkedWhitelistRequest = false;
     aikido_globals->isIpBypassed = false;
     aikido_globals->isFrankenPhpWorkerMode = false;
+    aikido_globals->ini_token = nullptr;
     aikido_globals->globalAstToClean = nullptr;
     aikido_globals->originalAstProcess = nullptr;
 #ifdef ZTS

@@ -17,6 +17,11 @@ ZEND_FUNCTION(set_token) {
         RETURN_BOOL(false);
     }
 
+    if (HasIniToken()) {
+        AIKIDO_LOG_INFO("set_token: ignored because aikido.token is configured\n");
+        RETURN_BOOL(false);
+    }
+
     AIKIDO_GLOBAL(requestProcessorInstance).LoadConfig(std::string(token, tokenLength));
     RETURN_BOOL(true);
 }

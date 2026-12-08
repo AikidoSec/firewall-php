@@ -272,6 +272,19 @@ std::string GetGuardEndpointWithAllGetters(const std::string& token) {
     return GetGuardEndpoint(completeEnvGetters, token);
 }
 
+bool HasIniToken() {
+    const char* token = AIKIDO_GLOBAL(ini_token);
+    return token && *token;
+}
+
+// aikido.token is set by the operator, so it wins over tokens the app can change.
+static std::string GetToken(const std::vector<EnvGetterFn>& envGetters) {
+    if (HasIniToken()) {
+        return AIKIDO_GLOBAL(ini_token);
+    }
+    return GetEnvString(envGetters, "AIKIDO_TOKEN", "");
+}
+
 void LoadEnvironmentFromGetters(const std::vector<EnvGetterFn>& envGetters) {
     auto& logLevelStr = AIKIDO_GLOBAL(log_level_str);
     auto& logLevel = AIKIDO_GLOBAL(log_level);
@@ -293,7 +306,7 @@ void LoadEnvironmentFromGetters(const std::vector<EnvGetterFn>& envGetters) {
     AIKIDO_GLOBAL(client_ip_header) = GetEnvString(envGetters, "AIKIDO_CLIENT_IP_HEADER", "x-forwarded-for");
     AIKIDO_GLOBAL(disk_logs) = GetEnvBool(envGetters, "AIKIDO_DISK_LOGS", false);
     AIKIDO_GLOBAL(sapi_name) = sapi_module.name;
-    AIKIDO_GLOBAL(token) = GetEnvString(envGetters, "AIKIDO_TOKEN", "");
+    AIKIDO_GLOBAL(token) = GetToken(envGetters);
     AIKIDO_GLOBAL(endpoint) = GetGuardEndpoint(envGetters, AIKIDO_GLOBAL(token));
     AIKIDO_GLOBAL(config_endpoint) = GetEnvString(envGetters, "AIKIDO_REALTIME_ENDPOINT", "https://runtime.aikido.dev/");
     AIKIDO_GLOBAL(report_stats_interval_to_agent) = GetEnvNumber(envGetters, "AIKIDO_REPORT_STATS_INTERVAL", 100);

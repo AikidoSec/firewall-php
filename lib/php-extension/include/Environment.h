@@ -4,6 +4,8 @@ void LoadEnvironment();
 
 void LoadProcessEnvironment();
 
+bool HasIniToken();
+
 void LoadDotEnvFile();
 
 bool GetEnvBoolWithAllGetters(const std::string& env_key, bool default_value);

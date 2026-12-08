@@ -49,7 +49,6 @@ func InitInstance(instancePtr unsafe.Pointer, initJson string) bool {
 	}
 	config.InitInstance(instanceObject, initJson)
 
-	log.Debugf(instanceObject, "Init data: %s", initJson)
 	log.Debugf(instanceObject, "Started with token: \"AIK_RUNTIME_***%s\"", utils.AnonymizeToken(instanceObject.GetCurrentToken()))
 
 	return true
