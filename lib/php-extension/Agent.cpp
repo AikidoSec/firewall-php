@@ -16,8 +16,8 @@ bool Agent::Init() {
         nullptr
     };
 
-    std::string diskLogsEnv = "AIKIDO_DISK_LOGS=" + GetProcessEnvVariable("AIKIDO_DISK_LOGS");
-    char* agentEnv[] = {const_cast<char*>(diskLogsEnv.c_str()), nullptr};
+    char enableDiskLogs[] = "AIKIDO_DISK_LOGS=1";
+    char* agentEnv[] = {AIKIDO_GLOBAL(disk_logs) ? enableDiskLogs : nullptr, nullptr};
     pid_t agentPid;
     int status = posix_spawn(&agentPid, aikidoAgentPath.c_str(), nullptr, nullptr, argv, agentEnv);
     if (status != 0) {

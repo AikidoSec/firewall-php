@@ -594,7 +594,6 @@ jobs:
       - name: Verify APK install, CLI/CGI load, and removal
         run: |
           docker run --rm --privileged \
-            -e AIKIDO_DISK_LOGS=false \
             -e AIKIDO_LOG_LEVEL=ERROR \
             -e AIKIDO_VERSION \
             -e APK_NAME \

@@ -17,13 +17,13 @@ Test from the same environment where your app runs and follow the instructions o
 
 ## Check logs for errors
 
-The agent writes its main log to `/var/log/aikido-<version>/aikido-agent-*-main.log`:
+Disk logging is off by default. When you start the agent with `AIKIDO_DISK_LOGS=1`, it writes its main log to `/var/log/aikido-<version>/aikido-agent-*-main.log`:
 
 ```sh
 cat /var/log/aikido-*/aikido-agent-*-main.log
 ```
 
-To disable the main log file, start the agent with `AIKIDO_DISK_LOGS=false`. With the main log disabled, check your PHP, web server, or container logs for Zen warnings and errors.
+With the main log disabled, check your PHP, web server, or container logs for Zen warnings and errors.
 
 When using PHP-FPM, set [`catch_workers_output = yes`](https://www.php.net/manual/en/install.fpm.configuration.php) in the PHP-FPM pool configuration and restart PHP-FPM so Zen warnings and errors are included in its logs. This setting is disabled by default.
 

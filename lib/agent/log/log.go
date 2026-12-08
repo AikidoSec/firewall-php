@@ -179,7 +179,7 @@ func DestroyLogger(currentLogger *AikidoLogger) {
 
 func Init() {
 	diskLogs := strings.ToLower(strings.TrimSpace(os.Getenv("AIKIDO_DISK_LOGS")))
-	MainLogger = CreateLogger("main", "INFO", diskLogs != "false" && diskLogs != "0")
+	MainLogger = CreateLogger("main", "INFO", diskLogs == "1" || diskLogs == "true")
 }
 
 func Uninit() {
