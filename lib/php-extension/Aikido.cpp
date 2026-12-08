@@ -18,6 +18,7 @@ PHP_MINIT_FUNCTION(aikido) {
         return SUCCESS;
     }
 
+    ObserveSymfonyRouting();
     AIKIDO_GLOBAL(phpLifecycle).HookAll();
 
     AIKIDO_GLOBAL(phpLifecycle).ModuleInit();
@@ -151,7 +152,6 @@ static const zend_function_entry ext_functions[] = {
     ZEND_NS_FE("aikido", set_token, arginfo_aikido_set_token)
     ZEND_NS_FE("aikido", set_rate_limit_group, arginfo_aikido_set_rate_limit_group)
     ZEND_NS_FE("aikido", register_param_matcher, arginfo_aikido_register_param_matcher)
-    ZEND_NS_FE("aikido", set_route_template, arginfo_aikido_set_route_template)
     ZEND_NS_FE("aikido", worker_rinit, arginfo_aikido_worker_rinit)
     ZEND_NS_FE("aikido", worker_rshutdown, arginfo_aikido_worker_rshutdown)
     ZEND_FE_END
