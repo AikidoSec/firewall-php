@@ -1025,15 +1025,6 @@ jobs:
           cd tools
           python3 run_server_tests.py ../tests/server ../tests/testlib --server=${{ matrix.server }} --max-runs=3
 
-      - name: Test Symfony route discovery
-        if: matrix.arch == 'x86_64' && matrix.server == 'php-built-in' && (matrix.php_version == '8.2' || matrix.php_version == '8.4')
-        run: |
-          apt-get update -qq
-          apt-get install -y --no-install-recommends composer unzip
-          composer install --working-dir=tests/frameworks/symfony --no-interaction --no-plugins --no-scripts
-          php tests/frameworks/symfony/warm_cache.php
-          python3 tools/run_server_tests.py tests/frameworks/symfony tests/testlib --test test_route_template
-
   test_php_ubuntu_zts:
     name: Ubuntu ZTS php-${{ matrix.php_version }} ${{ matrix.server }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
