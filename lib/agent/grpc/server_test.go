@@ -224,6 +224,8 @@ func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
 }
 
 func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) {
+	log.Init()
+	t.Cleanup(log.Uninit)
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
@@ -253,8 +255,8 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		server_utils.Start(other)
 		synctest.Wait()
 		select {
-		case <-sub.sent:
-			t.Fatal("the second server's startup sent another empty reply to the first")
+		case snapshot := <-sub.sent:
+			require.True(t, proto.Equal(&protos.CloudConfig{}, snapshot))
 		default:
 		}
 

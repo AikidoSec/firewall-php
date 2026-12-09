@@ -78,14 +78,12 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 		go server_utils.Start(server)
 	}
 
-	var lastSent *protos.CloudConfig
 	for {
 		snapshot, changed := subscribedConfig(server)
-		if snapshot != lastSent {
+		if snapshot != nil {
 			if err := stream.Send(snapshot); err != nil {
 				return err
 			}
-			lastSent = snapshot
 		}
 		select {
 		case <-stream.Context().Done():
