@@ -370,11 +370,11 @@ func subscribedConfig(server *ServerData) (*protos.CloudConfig, <-chan struct{})
 	policy.ConfigCacheMutex.Lock()
 	defer policy.ConfigCacheMutex.Unlock()
 	// Capture the signal with the snapshot so an update during Send wakes this subscriber.
-	if policy.ConfigChanged == nil {
-		policy.ConfigChanged = make(chan struct{})
+	if server.ConfigChanged == nil {
+		server.ConfigChanged = make(chan struct{})
 	}
-	if policy.CloudConfig.ConfigUpdatedAt == 0 {
-		return &protos.CloudConfig{}, policy.ConfigChanged
+	if server.WorkerConfig != nil || policy.CloudConfig.ConfigUpdatedAt == 0 {
+		return server.WorkerConfig, server.ConfigChanged
 	}
 	blocking := config.GetBlocking(server)
 	if override := policy.CloudConfig.Block; override != nil {
@@ -413,7 +413,8 @@ func subscribedConfig(server *ServerData) (*protos.CloudConfig, <-chan struct{})
 		})
 	}
 
-	return cloudConfig, policy.ConfigChanged
+	server.WorkerConfig = cloudConfig
+	return cloudConfig, server.ConfigChanged
 }
 
 func onUserEvent(server *ServerData, id string, username string, ip string) {

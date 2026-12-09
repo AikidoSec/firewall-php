@@ -80,13 +80,11 @@ func ApplyCloudConfig(server *ServerData, config CloudConfigData, lists *ListsCo
 	if lists != nil {
 		UpdateListsConfig(server, lists)
 	}
-	if policy.ConfigChanged != nil {
-		close(policy.ConfigChanged)
-		policy.ConfigChanged = nil
-	}
+	server.SetWorkerConfigLocked(nil)
 	updateServerSettings(server)
 	for _, other := range globals.GetServers() {
 		if other != server && other.CloudPolicy == policy {
+			other.SetWorkerConfigLocked(nil)
 			updateServerSettings(other)
 		}
 	}

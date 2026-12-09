@@ -65,7 +65,11 @@ func Register(req *protos.Config) (*ServerData, bool) {
 func Start(server *ServerData) {
 	cloud.Init(server)
 	cloud.SendStartEvent(server)
-	close(server.InitialConfigDone)
+	server.CloudPolicy.ConfigCacheMutex.Lock()
+	if server.CloudPolicy.CloudConfig.ConfigUpdatedAt == 0 {
+		server.SetWorkerConfigLocked(&protos.CloudConfig{})
+	}
+	server.CloudPolicy.ConfigCacheMutex.Unlock()
 
 	// Started after the start event, as the config it returns can be the one enabling realtime updates
 	cloud.StartConfigStreamRoutine(server)
