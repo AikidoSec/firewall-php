@@ -38,8 +38,6 @@ class RequestProcessor {
     RequestProcessor() = default;
     ~RequestProcessor() = default;
 
-    std::string GetInitData(const std::string& userProvidedToken = "");
-
     bool Init();
     void Uninit();
 };

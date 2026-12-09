@@ -24,6 +24,7 @@ type AikidoConfigData struct {
 	Sse                       bool              `json:"sse"`                          // default: false
 	DiskLogs                  bool              `json:"disk_logs"`                    // default: false
 	Packages                  map[string]string `json:"packages"`                     // default: {}
+	Disabled                  bool              `json:"disabled"`
 }
 
 type RateLimiting struct {

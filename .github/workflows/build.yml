@@ -606,7 +606,9 @@ jobs:
 
               apk add --allow-untrusted "/work/package-input/${APK_NAME}"
               "php${PHP_SUFFIX}" -m | grep -qx aikido
-              "php-cgi${PHP_SUFFIX}" -m | grep -qx aikido
+              AIKIDO_DISK_LOGS=1 "php-cgi${PHP_SUFFIX}" -m | grep -qx aikido
+              test -S "/run/aikido-${AIKIDO_VERSION}/aikido-agent.sock"
+              test -z "$(find "/var/log/aikido-${AIKIDO_VERSION}" -name "*-main.log")"
               test -L "/usr/lib/php${PHP_SUFFIX}/modules/aikido-${AIKIDO_VERSION}.so"
               test -L "/etc/php${PHP_SUFFIX}/conf.d/zz-aikido-${AIKIDO_VERSION}.ini"
 

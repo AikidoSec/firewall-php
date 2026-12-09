@@ -3,25 +3,32 @@ from testlib import *
 
 
 def run_test():
-    workers = set()
+    worker = None
+    checked_tokens = set()
     root = Path(__file__).resolve().parent
-    for phase, (site, blocked) in enumerate([('a', False), ('b', True), ('c', False), ('none', False), ('a', False)]):
+    for site in ['disabled', 'a', 'disabled', 'b', 'disabled', 'a', 'b', 'c', 'none', 'a']:
         document_root = root if site == 'none' else root / site
-        response = php_server_get('/?path=../test_worker_config_switch/index.php',
-                                  headers={'X-Test-Root': str(document_root)})
-        assert_response_code_is(response, 200)
-        result = response.json()
-        if 'skip' in result:
-            print(f"Skipping: {result['skip']}")
-            return
-        assert result['blocked'] == blocked, f'Site {site}: {result}'
-        print(f"Site {site}: blocked={blocked}, worker={result['worker']}")
-        if phase < 3:
-            workers.add(result['worker'])
+        for _ in range(10):
+            response = php_server_get('/?path=../test_worker_config_switch/index.php',
+                                      headers={'X-Test-Root': str(document_root)})
+            assert_response_code_is(response, 200)
+            result = response.json()
+            if 'skip' in result:
+                print(f"Skipping: {result['skip']}")
+                return
+            assert result['blocked'] == (site == 'b'), f'Site {site}: {result}'
+            if worker is None or result['worker'] == worker:
+                worker = result['worker']
+                break
+        else:
+            raise AssertionError(f'Worker {worker} did not serve site {site} in 10 requests')
+        print(f"Site {site}: {result}")
+        if site == 'disabled' and 'b' not in checked_tokens:
+            assert mock_server_get_token() != 'worker-site-b', 'Disabled site registered the shared token'
+        elif site in ('a', 'b', 'c') and site not in checked_tokens:
             token = mock_server_get_token()
             assert token == f'worker-site-{site}', f'Site {site}: reporting token was {token}'
-    # Three configured sites and two workers guarantee a cross-site switch.
-    assert len(workers) < 3, 'Each configured site was handled by a different worker'
+            checked_tokens.add(site)
 
 
 if __name__ == '__main__':

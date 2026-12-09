@@ -14,6 +14,7 @@ var (
 	ULID                    = regexp.MustCompile(`(?i)^[0-9A-HJKMNP-TV-Z]{26}$`)
 	OBJECT_ID               = regexp.MustCompile(`^[0-9a-fA-F]{24}$`)
 	NUMBER                  = regexp.MustCompile(`^\d+$`)
+	SWEDISH_PERSONAL_ID     = regexp.MustCompile(`^(?:\d{6}(?:\d{2})?[-+]\d{4}|\d{8}[-+]?[MKX]\d{3})$`)
 	DATE                    = regexp.MustCompile(`^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})$`)
 	EMAIL                   = regexp.MustCompile(`^[a-zA-Z0-9.!#$%&'*+/=?^_` + "`" + `{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
 	HASH                    = regexp.MustCompile(`^(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64}|[a-fA-F0-9]{128})$`)
@@ -133,6 +134,10 @@ func replaceURLSegmentWithParam(instance *instance.RequestProcessorInstance, seg
 
 	if NUMBER.MatchString(segment) {
 		return ":number"
+	}
+
+	if SWEDISH_PERSONAL_ID.MatchString(segment) {
+		return ":id"
 	}
 
 	if len(segment) == 36 && UUID.MatchString(segment) {
