@@ -56,7 +56,7 @@ type IpList struct {
 
 type CloudConfigData struct {
 	ConfigUpdatedAt          int64
-	Endpoints                map[EndpointKey]EndpointData
+	Endpoints                map[EndpointKey][]EndpointData
 	WildcardEndpoints        map[string][]WildcardEndpointData
 	BlockedUserIds           map[string]bool
 	BypassedIps              *netipx.IPSet

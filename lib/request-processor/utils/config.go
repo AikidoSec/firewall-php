@@ -2,6 +2,7 @@ package utils
 
 import (
 	. "main/aikido_types"
+	"slices"
 )
 
 func GetWildcardEndpointsConfigsForMethod(server *ServerData, method string) []WildcardEndpointData {
@@ -32,32 +33,21 @@ func GetWildcardEndpointsConfigs(server *ServerData, method string, route string
 	return matchedEndpointsData
 }
 
-func GetEndpointConfig(server *ServerData, method, path, route string) *EndpointData {
+func GetExactEndpointConfigs(server *ServerData, method, path, route string) []EndpointData {
 	if server == nil {
 		return nil
 	}
 	server.CloudConfigMutex.Lock()
 	defer server.CloudConfigMutex.Unlock()
 
-	var policy *EndpointData
-	for _, m := range []string{method, "*"} {
-		for _, candidate := range []string{path, route} {
-			endpoint, ok := server.CloudConfig.Endpoints[EndpointKey{Method: m, Route: candidate}]
-			if !ok {
-				continue
-			}
-			if policy == nil {
-				first := endpoint
-				policy = &first
-				continue
-			}
-			policy.ForceProtectionOff = policy.ForceProtectionOff || endpoint.ForceProtectionOff
-			if !policy.RateLimiting.Enabled && endpoint.RateLimiting.Enabled {
-				policy.RateLimiting = endpoint.RateLimiting
-			}
+	var matches []EndpointData
+	routes := slices.Compact([]string{path, route})
+	for _, m := range slices.Compact([]string{method, "*"}) {
+		for _, candidate := range routes {
+			matches = append(matches, server.CloudConfig.Endpoints[EndpointKey{Method: m, Route: candidate}]...)
 		}
 	}
-	return policy
+	return matches
 }
 
 func GetCloudConfigUpdatedAt(server *ServerData) int64 {

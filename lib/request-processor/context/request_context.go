@@ -3,6 +3,7 @@ package context
 // #include "../../API.h"
 import "C"
 import (
+	"iter"
 	. "main/aikido_types"
 	"main/globals"
 	"main/instance"
@@ -27,7 +28,7 @@ type RequestContextData struct {
 	IP                            *string
 	IsBehindTrustedProxy          *bool
 	RateLimitGroup                *string
-	EndpointConfig                **EndpointData
+	ExactEndpointConfigs          *[]EndpointData
 	WildcardEndpointsConfigs      *[]EndpointData
 	IsIpBypassed                  *bool
 	IsEndpointConfigured          *bool
@@ -264,14 +265,20 @@ func TryTrackCustomEvent(instance *instance.RequestProcessorInstance) bool {
 	return true
 }
 
-func GetEndpointConfig(instance *instance.RequestProcessorInstance) *EndpointData {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetEndpointConfig, &ctx.EndpointConfig)
-}
-
-func GetWildcardEndpointsConfig(instance *instance.RequestProcessorInstance) []EndpointData {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetWildcardEndpointsConfigs, &ctx.WildcardEndpointsConfigs)
+func matchingEndpointConfigs(instance *instance.RequestProcessorInstance) iter.Seq[EndpointData] {
+	return func(yield func(EndpointData) bool) {
+		ctx := GetContext(instance)
+		for _, endpoint := range GetFromCache(instance, ContextSetExactEndpointConfigs, &ctx.ExactEndpointConfigs) {
+			if !yield(endpoint) {
+				return
+			}
+		}
+		for _, endpoint := range GetFromCache(instance, ContextSetWildcardEndpointsConfigs, &ctx.WildcardEndpointsConfigs) {
+			if !yield(endpoint) {
+				return
+			}
+		}
+	}
 }
 
 func IsEndpointConfigured(instance *instance.RequestProcessorInstance) bool {
