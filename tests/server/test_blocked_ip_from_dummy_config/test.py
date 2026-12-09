@@ -16,7 +16,6 @@ def run_test():
     test_ip = "76.54.32.21"
     description = "geo restrictions"
     print(f"Testing with IP: {test_ip} (should be blocked due to: {description})")
-    assert wait_until(lambda: php_server_get("/", headers={"X-Forwarded-For": test_ip}).status_code == 403, 20) is not None
 
     # Make a request with the blocked IP
     response = php_server_get("/", headers={"X-Forwarded-For": test_ip})

@@ -374,7 +374,7 @@ func subscribedConfig(server *ServerData) (*protos.CloudConfig, <-chan struct{})
 		policy.ConfigChanged = make(chan struct{})
 	}
 	if policy.CloudConfig.ConfigUpdatedAt == 0 {
-		return &protos.CloudConfig{}, policy.ConfigChanged
+		return nil, policy.ConfigChanged
 	}
 	blocking := config.GetBlocking(server)
 	if override := policy.CloudConfig.Block; override != nil {

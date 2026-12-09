@@ -11,7 +11,6 @@ from testlib import *
 
 
 def run_test():
-    assert wait_until(lambda: php_server_get("/test", headers={"X-Forwarded-For": "192.42.116.197"}).status_code == 403, 20) is not None
     response = php_server_get("/test", headers={"X-Forwarded-For": "192.42.116.197"})
     assert_response_code_is(response, 403)
     assert_response_header_contains(response, "Content-Type", "text")

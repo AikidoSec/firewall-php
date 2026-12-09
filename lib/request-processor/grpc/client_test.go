@@ -63,10 +63,10 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		synctest.Wait()
 		require.Len(t, agent.requests, 1)
 		require.Empty(t, started)
-		agent.stream.snapshots <- &protos.CloudConfig{}
+		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 1, Block: true}
 		synctest.Wait()
 		require.Len(t, started, 2)
-		require.Equal(t, utils.NoConfig, utils.GetBlockingMode(site))
+		require.EqualValues(t, 1, site.CloudConfig.ConfigUpdatedAt)
 		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 2, Block: true}
 		synctest.Wait()
 		time.Sleep(time.Minute)
@@ -84,10 +84,6 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		require.Equal(t, site.AikidoConfig.PlatformName, req.PlatformName)
 		require.Equal(t, c.env.ServerPID, req.ServerPid)
 		require.Equal(t, site.AikidoConfig.Packages, req.Packages)
-		agent.stream.snapshots <- &protos.CloudConfig{}
-		synctest.Wait()
-		require.EqualValues(t, 2, site.CloudConfig.ConfigUpdatedAt)
-		require.Equal(t, 1, utils.GetBlockingMode(site))
 		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 4}
 		synctest.Wait()
 		require.EqualValues(t, 4, site.CloudConfig.ConfigUpdatedAt)

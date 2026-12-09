@@ -189,13 +189,9 @@ func (s *configTestSubscriber) Send(cfg *protos.CloudConfig) error {
 func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
 	log.Init()
 	t.Cleanup(log.Uninit)
-	fetchConfig := make(chan struct{}, 1)
 	started, release := make(chan struct{}), make(chan struct{})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case constants.ConfigUpdatedAtAPI:
-			<-fetchConfig
-		case constants.EventsAPI:
+		if r.URL.Path == constants.EventsAPI {
 			close(started)
 			<-release
 		}
@@ -203,7 +199,6 @@ func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
 	}))
 	defer api.Close()
 	defer close(release)
-	defer close(fetchConfig)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -213,13 +208,6 @@ func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
 	req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
 	done := make(chan error, 1)
 	go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
-	select {
-	case cfg := <-sub.sent:
-		require.True(t, proto.Equal(&protos.CloudConfig{}, cfg))
-	case <-ctx.Done():
-		t.Fatal("cold subscription waited for cloud config")
-	}
-	fetchConfig <- struct{}{}
 	select {
 	case <-started:
 	case <-ctx.Done():
@@ -249,7 +237,11 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Packages: map[string]string{"app/example": "1.2.3"}}
 		go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
 		synctest.Wait()
-		require.True(t, proto.Equal(&protos.CloudConfig{}, <-sub.sent))
+		select {
+		case <-sub.sent:
+			t.Fatal("sent a snapshot before a policy was available")
+		default:
+		}
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 1}, nil)
 		synctest.Wait()
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 2}, nil)
