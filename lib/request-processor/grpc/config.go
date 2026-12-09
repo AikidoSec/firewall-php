@@ -144,10 +144,6 @@ func buildUserAgentDetailsFromProto(userAgentDetails map[string]string) map[stri
 }
 
 func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig) {
-	if cloudConfigFromAgent == nil {
-		return
-	}
-
 	server.CloudConfigMutex.Lock()
 	defer server.CloudConfigMutex.Unlock()
 
