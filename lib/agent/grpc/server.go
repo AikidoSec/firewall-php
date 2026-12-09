@@ -78,12 +78,15 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 		go server_utils.Start(server)
 	}
 
+	// Revision zero is the first reply when startup finishes without a policy.
+	lastSentRevision := int64(-1)
 	for {
 		snapshot, changed := subscribedConfig(server)
-		if snapshot != nil {
+		if snapshot != nil && snapshot.ConfigUpdatedAt != lastSentRevision {
 			if err := stream.Send(snapshot); err != nil {
 				return err
 			}
+			lastSentRevision = snapshot.ConfigUpdatedAt
 		}
 		select {
 		case <-stream.Context().Done():

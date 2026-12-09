@@ -255,8 +255,8 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		server_utils.Start(other)
 		synctest.Wait()
 		select {
-		case snapshot := <-sub.sent:
-			require.True(t, proto.Equal(&protos.CloudConfig{}, snapshot))
+		case <-sub.sent:
+			t.Fatal("the second server's startup sent another empty reply to the first")
 		default:
 		}
 
