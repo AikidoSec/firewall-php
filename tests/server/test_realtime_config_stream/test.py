@@ -26,7 +26,7 @@ def read_worker():
     return int(response.headers["X-Worker-Pid"]), response.status_code
 
 
-def wait_for_workers(expected_status, workers=None):
+def wait_for_workers(expected_status):
     observed = {}
     deadline = time.monotonic() + CONFIG_PROPAGATION_TIMEOUT
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -34,9 +34,9 @@ def wait_for_workers(expected_status, workers=None):
             probes = [pool.submit(read_worker) for _ in range(2)]
             observed.update(probe.result() for probe in probes)
             matching = {pid for pid, status in observed.items() if status == expected_status}
-            if time.monotonic() <= deadline and len(matching) >= 2 and (workers is None or workers <= matching):
+            if time.monotonic() <= deadline and len(matching) == 2:
                 return matching
-    raise AssertionError(f"Expected HTTP {expected_status} on workers {workers or 'in both processes'}, got {observed}")
+    raise AssertionError(f"Expected HTTP {expected_status} on both workers, got {observed}")
 
 
 def run_test():
@@ -52,7 +52,7 @@ def run_test():
     assert wait_until(lambda: mock_server_get_config_fetch_count() > fetches, 20) is not None
 
     if workers:
-        wait_for_workers(403, workers)
+        assert wait_for_workers(403) == workers
         print(f"FPM workers {sorted(workers)} enforced the update after {time.monotonic() - started:.3f}s")
 
     url = f"http://localhost:{get_php_port()}/somethingVerySpecific"
