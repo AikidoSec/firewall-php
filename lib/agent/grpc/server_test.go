@@ -38,6 +38,8 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 			fmt.Fprint(w, `{"configUpdatedAt":1,"requestCountExclusions":{"suffix":["/healthz"]},"endpoints":[{"method":"GET","route":"/pets","rateLimiting":{"enabled":true,"windowSizeInMS":60000,"maxRequests":10}}]}`)
 		case "/" + constants.ListsAPI:
 			fmt.Fprintf(w, `{"blockedUserAgents":"bot-%d"}`, lists.Add(1))
+		case "/api/runtime/sidequest/config":
+			fmt.Fprint(w, `{"updatedAt":7,"enabled":true,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
 		default:
 			fmt.Fprint(w, "{}")
 		}
@@ -56,6 +58,7 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 		return server
 	}
 	a := register(first, api.URL, api.URL, false)
+	require.EqualValues(t, 7, a.CloudPolicy.Sidequest.UpdatedAt)
 	b := register(second, api.URL, api.URL, true)
 	require.NotSame(t, a, b)
 	require.Same(t, a.CloudPolicy, b.CloudPolicy)

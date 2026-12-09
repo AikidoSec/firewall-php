@@ -114,6 +114,10 @@ func connectToConfigStream(ctx context.Context, server *ServerData, readTimeout 
 func handleConfigStreamEvent(server *ServerData, event sseEvent) {
 	log.Debugf(server.Logger, "Got config stream event: %s", event.name)
 
+	if event.name == "sidequest-ips-changed" {
+		applySidequestIPChanges(server, event.data)
+		return
+	}
 	if event.name != constants.ConfigUpdatedEvent {
 		return
 	}
@@ -124,11 +128,15 @@ func handleConfigStreamEvent(server *ServerData, event sseEvent) {
 		return
 	}
 
+	if !configStreamEventArrivedTooFast(server, &server.SidequestEventRefreshAt) {
+		go FetchSidequestConfig(server)
+	}
+
 	if !WasConfigUpdated(server, cloudConfigUpdatedAt.ConfigUpdatedAt) {
 		return
 	}
 
-	if configStreamEventArrivedTooFast(server) {
+	if configStreamEventArrivedTooFast(server, &server.ConfigStreamLastRefreshStart) {
 		log.Debug(server.Logger, "Ignoring config stream event during refresh throttle")
 		return
 	}
@@ -137,16 +145,16 @@ func handleConfigStreamEvent(server *ServerData, event sseEvent) {
 	FetchAndStoreCloudConfig(server)
 }
 
-func configStreamEventArrivedTooFast(server *ServerData) bool {
+func configStreamEventArrivedTooFast(server *ServerData, lastRefresh *time.Time) bool {
 	server.ConfigStreamRefreshMutex.Lock()
 	defer server.ConfigStreamRefreshMutex.Unlock()
 
 	now := time.Now()
-	if now.Sub(server.ConfigStreamLastRefreshStart) < 9*time.Second {
+	if now.Sub(*lastRefresh) < 9*time.Second {
 		return true
 	}
 
-	server.ConfigStreamLastRefreshStart = now
+	*lastRefresh = now
 	return false
 }
 

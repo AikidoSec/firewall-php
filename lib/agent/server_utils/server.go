@@ -78,6 +78,7 @@ func Start(server *ServerData) {
 
 	rate_limiting.Init(server)
 	attack_wave_detection.Init(server)
+	cloud.FetchSidequestConfig(server)
 }
 
 func Unregister(serverKey ServerKey) {
