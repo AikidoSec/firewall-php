@@ -229,7 +229,7 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		defer cancel()
 		key := ServerKey{Token: "AIK_SUBSCRIBE", ServerPID: 42}
 		site := globals.CreateServer(key)
-		defer globals.DeleteServer(key)
+		defer server_utils.Unregister(key)
 		site.Logger = log.CreateLogger("subscription", "ERROR", false)
 
 		sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.CloudConfig)}
@@ -239,9 +239,11 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		synctest.Wait()
 		select {
 		case <-sub.sent:
-			t.Fatal("sent a snapshot before a policy was available")
+			t.Fatal("sent a snapshot before the initial fetch completed")
 		default:
 		}
+		server_utils.Start(site)
+		require.True(t, proto.Equal(&protos.CloudConfig{}, <-sub.sent))
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 1}, nil)
 		synctest.Wait()
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 2}, nil)

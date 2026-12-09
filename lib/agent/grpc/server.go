@@ -78,9 +78,11 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 		go server_utils.Start(server)
 	}
 
+	initialFetch := server.InitialConfigDone
 	for {
 		snapshot, changed := subscribedConfig(server)
-		if snapshot != nil {
+		if snapshot.ConfigUpdatedAt != 0 || initialFetch == nil {
+			initialFetch = nil
 			if err := stream.Send(snapshot); err != nil {
 				return err
 			}
@@ -90,6 +92,8 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 			return stream.Context().Err()
 		case <-server.PollingData.ConfigPollingRoutineChannel:
 			return status.Error(codes.NotFound, "site unregistered")
+		case <-initialFetch:
+			initialFetch = nil
 		case <-changed:
 		}
 	}

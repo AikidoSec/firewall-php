@@ -173,6 +173,8 @@ type ServerData struct {
 	// PHP processes for the same Zen app can share this policy cache.
 	CloudPolicy *CloudPolicy
 
+	InitialConfigDone chan struct{}
+
 	// Logger for the server
 	Logger *log.AikidoLogger
 
@@ -268,6 +270,7 @@ const (
 func NewServerData() *ServerData {
 	return &ServerData{
 		CloudPolicy:             &CloudPolicy{},
+		InitialConfigDone:       make(chan struct{}),
 		SessionID:               newSessionID(),
 		Hostnames:               make(map[string]map[uint32]uint64),
 		HostnamesQueue:          NewQueue[string](MaxNumberOfStoredHostnames),

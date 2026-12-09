@@ -65,6 +65,7 @@ func Register(req *protos.Config) (*ServerData, bool) {
 func Start(server *ServerData) {
 	cloud.Init(server)
 	cloud.SendStartEvent(server)
+	close(server.InitialConfigDone)
 
 	// Started after the start event, as the config it returns can be the one enabling realtime updates
 	cloud.StartConfigStreamRoutine(server)
