@@ -244,7 +244,21 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		}
 		server_utils.Start(site)
 		require.True(t, proto.Equal(&protos.CloudConfig{}, <-sub.sent))
-		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 1}, nil)
+
+		otherKey := ServerKey{Token: key.Token, ServerPID: 43}
+		other, _ := server_utils.Register(&protos.Config{Token: otherKey.Token, ServerPid: otherKey.ServerPID})
+		defer server_utils.Unregister(otherKey)
+		initial, _ := subscribedConfig(other)
+		require.Nil(t, initial)
+		server_utils.Start(other)
+		synctest.Wait()
+		select {
+		case <-sub.sent:
+			t.Fatal("the second server's startup sent another empty reply to the first")
+		default:
+		}
+
+		cloud.ApplyCloudConfig(other, CloudConfigData{ConfigUpdatedAt: 1}, nil)
 		synctest.Wait()
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 2}, nil)
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 3, BlockedUserIds: []string{"blocked"}}, nil)
