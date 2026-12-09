@@ -434,10 +434,6 @@ func GetArch() string {
 	panic(fmt.Sprintf("Running on unsupported architecture \"%s\"!", runtime.GOARCH))
 }
 
-func IsWildcardEndpoint(method, route string) bool {
-	return method == "*" || strings.Contains(route, "*")
-}
-
 func AnonymizeToken(token string) string {
 	if len(token) <= 4 {
 		return token

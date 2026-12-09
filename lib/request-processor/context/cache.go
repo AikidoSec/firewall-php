@@ -201,9 +201,9 @@ func ContextSetRateLimitGroup(instance *instance.RequestProcessorInstance) {
 	c.RateLimitGroup = &rateLimitGroup
 }
 
-func ContextSetEndpointConfig(instance *instance.RequestProcessorInstance) {
+func ContextSetExactEndpointConfigs(instance *instance.RequestProcessorInstance) {
 	c := GetContext(instance)
-	if c.EndpointConfig != nil {
+	if c.ExactEndpointConfigs != nil {
 		return
 	}
 
@@ -212,10 +212,8 @@ func ContextSetEndpointConfig(instance *instance.RequestProcessorInstance) {
 		return
 	}
 
-	method := GetMethod(instance)
-	route := GetParsedRoute(instance)
-	endpointConfig := utils.GetEndpointConfig(server, method, route)
-	c.EndpointConfig = &endpointConfig
+	configs := utils.GetExactEndpointConfigs(server, GetMethod(instance), GetRoute(instance), GetParsedRoute(instance))
+	c.ExactEndpointConfigs = &configs
 }
 
 func ContextSetWildcardEndpointsConfigs(instance *instance.RequestProcessorInstance) {
@@ -242,16 +240,10 @@ func ContextSetIsEndpointProtectionTurnedOff(instance *instance.RequestProcessor
 
 	isEndpointProtectionTurnedOff := false
 
-	endpointConfig := GetEndpointConfig(instance)
-	if endpointConfig != nil {
-		isEndpointProtectionTurnedOff = endpointConfig.ForceProtectionOff
-	}
-	if !isEndpointProtectionTurnedOff {
-		for _, wildcardEndpointConfig := range GetWildcardEndpointsConfig(instance) {
-			if wildcardEndpointConfig.ForceProtectionOff {
-				isEndpointProtectionTurnedOff = true
-				break
-			}
+	for endpoint := range matchingEndpointConfigs(instance) {
+		if endpoint.ForceProtectionOff {
+			isEndpointProtectionTurnedOff = true
+			break
 		}
 	}
 	c.IsEndpointProtectionTurnedOff = &isEndpointProtectionTurnedOff
@@ -265,14 +257,9 @@ func ContextSetIsEndpointConfigured(instance *instance.RequestProcessorInstance)
 
 	IsEndpointConfigured := false
 
-	endpointConfig := GetEndpointConfig(instance)
-	if endpointConfig != nil {
+	for range matchingEndpointConfigs(instance) {
 		IsEndpointConfigured = true
-	}
-	if !IsEndpointConfigured {
-		if len(GetWildcardEndpointsConfig(instance)) != 0 {
-			IsEndpointConfigured = true
-		}
+		break
 	}
 	c.IsEndpointConfigured = &IsEndpointConfigured
 }
@@ -285,16 +272,10 @@ func ContextSetIsEndpointRateLimitingEnabled(instance *instance.RequestProcessor
 
 	IsEndpointRateLimitingEnabled := false
 
-	endpointConfig := GetEndpointConfig(instance)
-	if endpointConfig != nil {
-		IsEndpointRateLimitingEnabled = endpointConfig.RateLimiting.Enabled
-	}
-	if !IsEndpointRateLimitingEnabled {
-		for _, wildcardEndpointConfig := range GetWildcardEndpointsConfig(instance) {
-			if wildcardEndpointConfig.RateLimiting.Enabled {
-				IsEndpointRateLimitingEnabled = true
-				break
-			}
+	for endpoint := range matchingEndpointConfigs(instance) {
+		if endpoint.RateLimiting.Enabled {
+			IsEndpointRateLimitingEnabled = true
+			break
 		}
 	}
 	c.IsEndpointRateLimitingEnabled = &IsEndpointRateLimitingEnabled
@@ -311,17 +292,14 @@ func ContextSetIsEndpointIpAllowed(instance *instance.RequestProcessorInstance) 
 	isEndpointIpAllowed := utils.NoConfig
 
 	server := c.instance.GetCurrentServer()
-	endpointConfig := GetEndpointConfig(instance)
-	if endpointConfig != nil && server != nil {
-		isEndpointIpAllowed = utils.IsIpAllowedOnEndpoint(instance, server, endpointConfig.AllowedIPAddresses, ip)
-	}
-
-	if isEndpointIpAllowed == utils.NoConfig && server != nil {
-		for _, wildcardEndpointConfig := range GetWildcardEndpointsConfig(instance) {
-			isEndpointIpAllowed = utils.IsIpAllowedOnEndpoint(instance, server, wildcardEndpointConfig.AllowedIPAddresses, ip)
-			if isEndpointIpAllowed != utils.NoConfig {
-				break
-			}
+	for endpoint := range matchingEndpointConfigs(instance) {
+		result := utils.IsIpAllowedOnEndpoint(instance, server, endpoint.AllowedIPAddresses, ip)
+		if result == utils.Found {
+			isEndpointIpAllowed = utils.Found
+			break
+		}
+		if result == utils.NotFound {
+			isEndpointIpAllowed = utils.NotFound
 		}
 	}
 

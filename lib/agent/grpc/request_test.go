@@ -16,6 +16,31 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestRateLimitPrefersRequestPath(t *testing.T) {
+	const path, grouped = "/records/00000000+0001", "/records/:id"
+	for _, method := range []string{"GET", "*"} {
+		t.Run(method, func(t *testing.T) {
+			server := NewServerData()
+			server.Logger = log.CreateLogger("test", "ERROR", false)
+			limit := RateLimiting{Enabled: true, WindowSizeInMS: 60000, MaxRequests: 1}
+			server.CloudPolicy.CloudConfig.Endpoints = []Endpoint{
+				{Method: method, Route: path, RateLimiting: limit},
+				{Method: method, Route: grouped, RateLimiting: limit},
+				{Method: "PATCH", Route: grouped, RateLimiting: limit},
+			}
+			rate_limiting.UpdateConfig(server)
+			blocked := func(path string) bool {
+				return getRateLimitingStatus(server, "GET", path, grouped, "", "192.0.2.1", "").Block
+			}
+			require.False(t, blocked(path))
+			require.False(t, blocked("/records/00000000-M002"))
+			require.True(t, blocked("/records/00000000-X003"))
+			require.True(t, blocked(path))
+			require.Equal(t, "PATCH", getRateLimitingDataForEndpoint(server, "PATCH", path, grouped).Method)
+		})
+	}
+}
+
 func TestRateLimitingCatchesUpAfterDelayedTicks(t *testing.T) {
 	for _, tc := range []struct {
 		name, user, group string

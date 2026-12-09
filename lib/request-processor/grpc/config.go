@@ -46,7 +46,8 @@ func getEndpointData(ep *protos.Endpoint) EndpointData {
 }
 
 func storeEndpointConfig(server *ServerData, ep *protos.Endpoint) {
-	server.CloudConfig.Endpoints[EndpointKey{Method: ep.Method, Route: ep.Route}] = getEndpointData(ep)
+	key := EndpointKey{Method: ep.Method, Route: ep.Route}
+	server.CloudConfig.Endpoints[key] = append(server.CloudConfig.Endpoints[key], getEndpointData(ep))
 }
 
 func storeWildcardEndpointConfig(server *ServerData, ep *protos.Endpoint) {
@@ -97,11 +98,11 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 
 	server.CloudConfig.ConfigUpdatedAt = cloudConfigFromAgent.ConfigUpdatedAt
 
-	server.CloudConfig.Endpoints = map[EndpointKey]EndpointData{}
+	server.CloudConfig.Endpoints = map[EndpointKey][]EndpointData{}
 	server.CloudConfig.WildcardEndpoints = map[string][]WildcardEndpointData{}
 
 	for _, ep := range cloudConfigFromAgent.Endpoints {
-		if utils.IsWildcardEndpoint(ep.Method, ep.Route) {
+		if strings.Contains(ep.Route, "*") {
 			storeWildcardEndpointConfig(server, ep)
 		} else {
 			storeEndpointConfig(server, ep)
