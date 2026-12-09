@@ -10,23 +10,6 @@ import (
 	"main/utils"
 )
 
-func UpdateToken(instance *instance.RequestProcessorInstance, token string) bool {
-	if instance.GetCurrentToken() == token {
-		log.Debugf(instance, "Token is the same as previous one, skipping config reload...")
-		return false
-	}
-
-	server := globals.GetServer(token)
-	if server == nil {
-		log.Debugf(instance, "Server not found for token \"AIK_RUNTIME_***%s\"", utils.AnonymizeToken(token))
-		return false
-	}
-	instance.SetCurrentToken(token)
-	instance.SetCurrentServer(server)
-	log.Infof(instance, "Token changed to \"AIK_RUNTIME_***%s\"", utils.AnonymizeToken(token))
-	return true
-}
-
 func ReloadAikidoConfig(instance *instance.RequestProcessorInstance, conf *AikidoConfigData, initJson string) bool {
 	err := json.Unmarshal([]byte(initJson), conf)
 	if err != nil {
@@ -38,17 +21,19 @@ func ReloadAikidoConfig(instance *instance.RequestProcessorInstance, conf *Aikid
 
 	if conf.Disabled || conf.Token == "" {
 		// The worker may still hold the previous site's policy and reporting token.
-		instance.SetCurrentToken("")
 		instance.SetCurrentServer(nil)
 		return true
 	}
 
-	globals.GetOrCreateServer(conf.Token, *conf)
-	if !UpdateToken(instance, conf.Token) {
+	if instance.GetCurrentToken() == conf.Token {
+		log.Debugf(instance, "Token is the same as previous one, skipping config reload...")
 		return true
 	}
 
-	grpc.SyncCloudConfig(instance.GetCurrentServer())
+	server := globals.GetOrCreateServer(conf.Token, *conf)
+	instance.SetCurrentServer(server)
+	log.Infof(instance, "Token changed to \"AIK_RUNTIME_***%s\"", utils.AnonymizeToken(conf.Token))
+	grpc.SyncCloudConfig(server)
 	return true
 }
 
