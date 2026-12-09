@@ -144,6 +144,7 @@ type ServerDataPolling struct {
 	HeartbeatTicker             *time.Ticker
 	ConfigPollingRoutineChannel chan struct{}
 	ConfigPollingTicker         *time.Ticker
+	SidequestTicker             *time.Ticker
 	ConfigStreamRoutineChannel  chan struct{}
 	RateLimitingChannel         chan struct{}
 	RateLimitingTicker          *time.Ticker
@@ -157,6 +158,7 @@ func NewServerDataPolling() *ServerDataPolling {
 		HeartbeatTicker:             time.NewTicker(10 * time.Minute),
 		ConfigPollingRoutineChannel: make(chan struct{}),
 		ConfigPollingTicker:         time.NewTicker(1 * time.Minute),
+		SidequestTicker:             time.NewTicker(time.Minute),
 		ConfigStreamRoutineChannel:  make(chan struct{}),
 		RateLimitingChannel:         make(chan struct{}),
 		RateLimitingTicker:          time.NewTicker(constants.MinRateLimitingIntervalInMs * time.Millisecond),

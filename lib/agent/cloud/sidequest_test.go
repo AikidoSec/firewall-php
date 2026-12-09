@@ -102,8 +102,7 @@ func TestSidequestIPSync(t *testing.T) {
 		assertIPs(1003)
 
 		setSnapshot(1004, false, `["192.0.2.1"]`)
-		server.PollingData.ConfigPollingTicker.Reset(time.Second)
-		time.Sleep(time.Second)
+		time.Sleep(time.Minute)
 		assertIPs(1004, "192.0.2.1")
 		settings := server.CloudPolicy.Sidequest
 		require.False(t, *settings.Enabled)
@@ -117,4 +116,40 @@ func TestSidequestIPSync(t *testing.T) {
 		require.EqualValues(t, 6, fetches.Load())
 		require.EqualValues(t, 3, regularChecks.Load())
 	})
+}
+
+func TestSidequestPollContinuesDuringConfigFetch(t *testing.T) {
+	server := NewServerData()
+	var fetches atomic.Int32
+	polledTwice := make(chan struct{})
+	releaseConfig := make(chan struct{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /config", func(w http.ResponseWriter, _ *http.Request) {
+		server.PollingData.ConfigPollingTicker.Stop()
+		server.PollingData.SidequestTicker.Reset(5 * time.Millisecond)
+		<-releaseConfig
+		fmt.Fprint(w, `{"configUpdatedAt":0}`)
+	})
+	mux.HandleFunc("GET /api/runtime/sidequest/config", func(w http.ResponseWriter, _ *http.Request) {
+		if fetches.Add(1) == 2 {
+			server.PollingData.SidequestTicker.Stop()
+			close(polledTwice)
+		}
+		fmt.Fprint(w, `{"updatedAt":1,"enabled":false,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+	})
+	api := httptest.NewServer(mux)
+	defer api.Close()
+	defer close(releaseConfig)
+
+	server.Logger = log.CreateLogger("test", "ERROR", false)
+	server.AikidoConfig = AikidoConfigData{Token: "AIK_TEST", Endpoint: api.URL, ConfigEndpoint: api.URL}
+	server.CloudPolicy.CloudConfig.ConfigUpdatedAt = 1
+	Init(server)
+	defer Uninit(server)
+	server.PollingData.ConfigPollingTicker.Reset(time.Millisecond)
+	select {
+	case <-polledTwice:
+	case <-time.After(time.Second):
+		t.Fatal("Sidequest polling waited for the config response")
+	}
 }
