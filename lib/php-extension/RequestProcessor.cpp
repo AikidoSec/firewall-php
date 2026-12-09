@@ -14,14 +14,8 @@ bool RequestProcessor::Init() {
         return true;
     }
 
-    if (AIKIDO_GLOBAL(disable) == true && AIKIDO_GLOBAL(sapi_name) != "apache2handler" && AIKIDO_GLOBAL(sapi_name) != "frankenphp") {
-        /* 
-            As you can set AIKIDO_DISABLE per site, in an apache-mod-php or frankenphp setup, as a process can serve multiple sites,
-            we can't just not initialize the request processor, as it can be disabled for one site but not for another.
-            When subsequent requests come in for the non-disabled sites, the request processor needs to be initialized.
-            For non-apache-mod-php/frankenphp SAPI, we can just not initialize the request processor if AIKIDO_DISABLE is set to 1.
-        */
-        AIKIDO_LOG_INFO("Request Processor initialization skipped because AIKIDO_DISABLE is set to 1 and SAPI is not apache2handler or frankenphp!\n");
+    if (AIKIDO_GLOBAL(disable)) {
+        AIKIDO_LOG_INFO("Request Processor initialization skipped because AIKIDO_DISABLE is set to 1!\n");
         return false;
     }
 
@@ -84,19 +78,11 @@ static std::string GetRuntimePhpVersion() {
     return "";
 }
 
-std::string RequestProcessor::GetInitData(const std::string& userProvidedToken) {
-    LoadEnvironment();
-
-    auto& globalToken = AIKIDO_GLOBAL(token);
-    if (!userProvidedToken.empty()) {
-        globalToken = userProvidedToken;
-    }
-    // Recompute using the final token, since \aikido\set_token() can override the token
-    // loaded above from the environment (see HandleSetToken.cpp).
-    AIKIDO_GLOBAL(endpoint) = GetGuardEndpointWithAllGetters(globalToken);
+static std::string GetInitData() {
     unordered_map<std::string, std::string> packages = GetPackages();
     json initData = {
-        {"token", globalToken},
+        {"token", AIKIDO_GLOBAL(token)},
+        {"disabled", AIKIDO_GLOBAL(disable)},
         {"platform_name", AIKIDO_GLOBAL(sapi_name)},
         {"platform_version", GetRuntimePhpVersion()},
         {"endpoint", AIKIDO_GLOBAL(endpoint)},
@@ -224,31 +210,22 @@ bool RequestProcessorInstance::ReportStats() {
 }
 
 bool RequestProcessorInstance::RequestInit() {
-    std::string sapiName = sapi_module.name;
+    const std::string sapiName = sapi_module.name;
+    const bool servesMultipleSites = sapiName == "apache2handler" || sapiName == "frankenphp" || sapiName == "fpm-fcgi";
+    const bool reloadConfig = servesMultipleSites || AIKIDO_GLOBAL(disable) || AIKIDO_GLOBAL(token).empty();
+    if (reloadConfig) {
+        this->LoadConfig();
+    }
 
-    if (sapiName == "apache2handler" || sapiName == "frankenphp" || sapiName == "fpm-fcgi") {
-        // These SAPIs can serve multiple sites per process.
-        // We need to reload config each request to detect token changes
-          this->LoadConfig();
-      } else {
-          // Other SAPIs retain their config after the first token is loaded.
-          // If the token is not set at the first request, we try to reload it until we get a valid token.
-          // Cached .env files are checked again only after the worker restarts.
-          if (AIKIDO_GLOBAL(token) == "") {
-              AIKIDO_LOG_INFO("Loading Aikido config until we get a valid token for SAPI: %s...\n", AIKIDO_GLOBAL(sapi_name).c_str());
-              this->LoadConfig();
-          }
-      }
+    // Load the Go runtime after fork so PHP-FPM workers start their own runtime threads.
+    if (!requestProcessor.Init()) {
+        return false;
+    }
 
-        // Initialize the request processor only once(lazy) during RINIT because php-fpm forks the main process 
-        // for workers and we need to load the library after the worker process is forked because
-        // the request processor is a go library that brings in the Go runtime, which (once initialized) 
-        // can start threads, install signal handlers, set up GC, etc)
-        if(!requestProcessor.Init()){
-            return false;
-        } 
-    
     if (this->requestProcessorInstance == nullptr && requestProcessor.createInstanceFn != nullptr) {
+        if (!reloadConfig) {
+            this->LoadConfig();
+        }
         this->threadId = GetThreadID();
 
         this->requestProcessorInstance = requestProcessor.createInstanceFn(this->threadId, GoContextCallback);
@@ -256,7 +233,7 @@ bool RequestProcessorInstance::RequestInit() {
             AIKIDO_LOG_ERROR("Failed to create Go RequestProcessorInstance!\n");
             return false;
         }
-        if(!requestProcessor.initInstanceFn(this->requestProcessorInstance, GoCreateString(requestProcessor.GetInitData()))) {
+        if (!requestProcessor.initInstanceFn(this->requestProcessorInstance, GoCreateString(GetInitData()))) {
             AIKIDO_LOG_ERROR("Failed to initialize Go RequestProcessorInstance!\n");
             return false;
         }
@@ -287,25 +264,22 @@ bool RequestProcessorInstance::RequestInit() {
 }
 
 void RequestProcessorInstance::LoadConfig(const std::string& userProvidedToken) {
-    std::string previousToken = AIKIDO_GLOBAL(token);
-    std::string currentToken = userProvidedToken;
-    if (currentToken.empty()) {
-        LoadEnvironment();
-        currentToken = AIKIDO_GLOBAL(token);
-    }
-
-    if (requestProcessor.requestProcessorConfigUpdateFn == nullptr || this->requestProcessorInstance == nullptr) {
+    const std::string previousToken = AIKIDO_GLOBAL(token);
+    const bool previousDisabled = AIKIDO_GLOBAL(disable);
+    if (!userProvidedToken.empty() && (!this->requestProcessorInstance || userProvidedToken == previousToken)) {
         return;
     }
-    if (previousToken == currentToken) {
-        AIKIDO_LOG_INFO("Token is the same as previous one, skipping config reload...\n");
+
+    LoadEnvironment(userProvidedToken);
+    if (!this->requestProcessorInstance ||
+        (previousToken == AIKIDO_GLOBAL(token) && previousDisabled == AIKIDO_GLOBAL(disable))) {
         return;
     }
 
     AIKIDO_LOG_INFO("Reloading Aikido config...\n");
     // Attribute accumulated stats to the old site before selecting the new one.
     this->ReportStats();
-    std::string initJson = requestProcessor.GetInitData(currentToken);
+    std::string initJson = GetInitData();
     requestProcessor.requestProcessorConfigUpdateFn(this->requestProcessorInstance, GoCreateString(initJson));
 }
 

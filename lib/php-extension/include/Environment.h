@@ -1,11 +1,9 @@
 #pragma once
 
-void LoadEnvironment();
+void LoadEnvironment(const std::string& tokenOverride);
 
 void LoadProcessEnvironment();
 
 void LoadDotEnvFile();
 
 bool GetEnvBoolWithAllGetters(const std::string& env_key, bool default_value);
-
-std::string GetGuardEndpointWithAllGetters(const std::string& token);

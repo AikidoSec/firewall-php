@@ -268,11 +268,7 @@ std::string GetGuardEndpoint(const std::vector<EnvGetterFn>& envGetters, const s
     return GetGuardEndpointForRegion(ExtractRegionFromToken(token));
 }
 
-std::string GetGuardEndpointWithAllGetters(const std::string& token) {
-    return GetGuardEndpoint(completeEnvGetters, token);
-}
-
-void LoadEnvironmentFromGetters(const std::vector<EnvGetterFn>& envGetters) {
+static void LoadEnvironmentFromGetters(const std::vector<EnvGetterFn>& envGetters, const std::string& tokenOverride) {
     auto& logLevelStr = AIKIDO_GLOBAL(log_level_str);
     auto& logLevel = AIKIDO_GLOBAL(log_level);
     if (GetEnvBool(envGetters, "AIKIDO_DEBUG", false)) {
@@ -293,17 +289,17 @@ void LoadEnvironmentFromGetters(const std::vector<EnvGetterFn>& envGetters) {
     AIKIDO_GLOBAL(client_ip_header) = GetEnvString(envGetters, "AIKIDO_CLIENT_IP_HEADER", "x-forwarded-for");
     AIKIDO_GLOBAL(disk_logs) = GetEnvBool(envGetters, "AIKIDO_DISK_LOGS", false);
     AIKIDO_GLOBAL(sapi_name) = sapi_module.name;
-    AIKIDO_GLOBAL(token) = GetEnvString(envGetters, "AIKIDO_TOKEN", "");
+    AIKIDO_GLOBAL(token) = tokenOverride.empty() ? GetEnvString(envGetters, "AIKIDO_TOKEN", "") : tokenOverride;
     AIKIDO_GLOBAL(endpoint) = GetGuardEndpoint(envGetters, AIKIDO_GLOBAL(token));
     AIKIDO_GLOBAL(config_endpoint) = GetEnvString(envGetters, "AIKIDO_REALTIME_ENDPOINT", "https://runtime.aikido.dev/");
     AIKIDO_GLOBAL(report_stats_interval_to_agent) = GetEnvNumber(envGetters, "AIKIDO_REPORT_STATS_INTERVAL", 100);
 }
 
-void LoadEnvironment() {
+void LoadEnvironment(const std::string& tokenOverride) {
     LoadDotEnvFile();
-    LoadEnvironmentFromGetters(completeEnvGetters);
+    LoadEnvironmentFromGetters(completeEnvGetters, tokenOverride);
 }
 
 void LoadProcessEnvironment() {
-    LoadEnvironmentFromGetters(processEnvGetters);
+    LoadEnvironmentFromGetters(processEnvGetters, "");
 }
