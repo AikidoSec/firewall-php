@@ -39,14 +39,25 @@ func GetEndpointConfig(server *ServerData, method, path, route string) *Endpoint
 	server.CloudConfigMutex.Lock()
 	defer server.CloudConfigMutex.Unlock()
 
+	var policy *EndpointData
 	for _, m := range []string{method, "*"} {
 		for _, candidate := range []string{path, route} {
-			if endpoint, ok := server.CloudConfig.Endpoints[EndpointKey{Method: m, Route: candidate}]; ok {
-				return &endpoint
+			endpoint, ok := server.CloudConfig.Endpoints[EndpointKey{Method: m, Route: candidate}]
+			if !ok {
+				continue
+			}
+			if policy == nil {
+				first := endpoint
+				policy = &first
+				continue
+			}
+			policy.ForceProtectionOff = policy.ForceProtectionOff || endpoint.ForceProtectionOff
+			if !policy.RateLimiting.Enabled && endpoint.RateLimiting.Enabled {
+				policy.RateLimiting = endpoint.RateLimiting
 			}
 		}
 	}
-	return nil
+	return policy
 }
 
 func GetCloudConfigUpdatedAt(server *ServerData) int64 {
