@@ -2,6 +2,7 @@ package aikido_types
 
 import (
 	"main/constants"
+	"main/ipc/protos"
 	"main/log"
 	"sync"
 	"sync/atomic"
@@ -160,17 +161,27 @@ type ServerKey struct {
 }
 
 type CloudPolicy struct {
-	CloudConfig CloudConfigData
-	CloudLists  CloudListsData
+	CloudConfig   CloudConfigData
+	CloudLists    CloudListsData
+	ConfigChanged chan struct{}
 
 	// Separate locks let workers read cached policy while a refresh downloads firewall lists.
 	ConfigRefreshMutex sync.Mutex
 	ConfigCacheMutex   sync.Mutex
 }
 
+func (p *CloudPolicy) NotifyConfigChangedLocked() {
+	if p.ConfigChanged != nil {
+		close(p.ConfigChanged)
+		p.ConfigChanged = nil
+	}
+}
+
 type ServerData struct {
 	// PHP processes for the same Zen app can share this policy cache.
 	CloudPolicy *CloudPolicy
+
+	WorkerConfig *protos.CloudConfig
 
 	// Logger for the server
 	Logger *log.AikidoLogger

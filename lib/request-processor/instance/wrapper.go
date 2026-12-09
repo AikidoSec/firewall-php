@@ -9,7 +9,6 @@ import (
 // In NTS mode (standard PHP), there's one global instance.
 // In ZTS mode (FrankenPHP), each thread gets its own instance.
 type RequestProcessorInstance struct {
-	CurrentToken    string
 	CurrentServer   *ServerData
 	threadID        uint64         // CACHED: OS thread ID cached at RINIT for fast context lookups
 	ContextInstance unsafe.Pointer // For context callbacks
@@ -23,11 +22,7 @@ type RequestProcessorInstance struct {
 }
 
 func NewRequestProcessorInstance(threadID uint64) *RequestProcessorInstance {
-	return &RequestProcessorInstance{
-		CurrentToken:  "",
-		CurrentServer: nil,
-		threadID:      threadID,
-	}
+	return &RequestProcessorInstance{threadID: threadID}
 }
 
 func (i *RequestProcessorInstance) SetCurrentServer(server *ServerData) {
@@ -38,12 +33,11 @@ func (i *RequestProcessorInstance) GetCurrentServer() *ServerData {
 	return i.CurrentServer
 }
 
-func (i *RequestProcessorInstance) SetCurrentToken(token string) {
-	i.CurrentToken = token
-}
-
 func (i *RequestProcessorInstance) GetCurrentToken() string {
-	return i.CurrentToken
+	if i.CurrentServer == nil {
+		return ""
+	}
+	return i.CurrentServer.AikidoConfig.Token
 }
 
 func (i *RequestProcessorInstance) IsInitialized() bool {

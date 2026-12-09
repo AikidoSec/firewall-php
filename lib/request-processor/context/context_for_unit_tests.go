@@ -56,7 +56,6 @@ func LoadForUnitTests(context map[string]string) *instance.RequestProcessorInsta
 	mockInst := instance.NewRequestProcessorInstance(tid)
 	if TestServer != nil {
 		mockInst.SetCurrentServer(TestServer)
-		mockInst.SetCurrentToken(TestServer.AikidoConfig.Token)
 	}
 
 	ctx := &RequestContextData{
@@ -82,7 +81,6 @@ func SetTestServer(instance *instance.RequestProcessorInstance, server *ServerDa
 	c := GetContext(instance)
 	if c != nil && c.instance != nil && server != nil {
 		c.instance.SetCurrentServer(server)
-		c.instance.SetCurrentToken(server.AikidoConfig.Token)
 	}
 }
 

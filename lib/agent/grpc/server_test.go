@@ -20,27 +20,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
-
-func TestMissingRegistrationStatus(t *testing.T) {
-	log.Init()
-	t.Cleanup(log.Uninit)
-	key := ServerKey{Token: "AIK_RECOVERY", ServerPID: 42}
-	req := &protos.CloudConfigUpdatedAt{Token: key.Token, ServerPid: key.ServerPID}
-	handler := &GrpcServer{}
-	_, err := handler.GetCloudConfig(t.Context(), req)
-	require.Equal(t, codes.NotFound, status.Code(err))
-
-	globals.CreateServer(key)
-	t.Cleanup(func() { globals.DeleteServer(key) })
-	reply, err := handler.GetCloudConfig(t.Context(), req)
-	require.NoError(t, err)
-	require.True(t, proto.Equal(&protos.CloudConfig{}, reply))
-}
 
 func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 	log.Init()
@@ -61,17 +43,17 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 		}
 	}))
 	t.Cleanup(api.Close)
-	handler := &GrpcServer{}
 	first := ServerKey{Token: "AIK_SHARED_POLICY", ServerPID: 1}
 	second := ServerKey{Token: first.Token, ServerPID: 2}
 	register := func(key ServerKey, endpoint, configEndpoint string, blocking bool) *ServerData {
 		t.Helper()
-		_, err := handler.OnConfig(t.Context(), &protos.Config{
+		server, created := server_utils.Register(&protos.Config{
 			Token: key.Token, ServerPid: key.ServerPID, Endpoint: endpoint, ConfigEndpoint: configEndpoint, Blocking: blocking,
 		})
-		require.NoError(t, err)
+		require.True(t, created)
+		server_utils.Start(server)
 		t.Cleanup(func() { server_utils.Unregister(key) })
-		return globals.GetServer(key)
+		return server
 	}
 	a := register(first, api.URL, api.URL, false)
 	b := register(second, api.URL, api.URL, true)
@@ -80,9 +62,11 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 	require.EqualValues(t, 1, polls.Load())
 	require.EqualValues(t, 1, downloads.Load())
 	require.EqualValues(t, 1, lists.Load())
-	require.Equal(t, "bot-1", getCloudConfig(b, 0).GetBlockedUserAgents())
-	require.False(t, getCloudConfig(a, 0).GetBlock())
-	require.True(t, getCloudConfig(b, 0).GetBlock())
+	configA, _ := subscribedConfig(a)
+	configB, _ := subscribedConfig(b)
+	require.Equal(t, "bot-1", configB.GetBlockedUserAgents())
+	require.False(t, configA.GetBlock())
+	require.True(t, configB.GetBlock())
 
 	route := RateLimitingKey{Method: "GET", Route: "/pets"}
 	require.NotNil(t, a.RateLimitingMap[route])
@@ -93,7 +77,8 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 	require.True(t, cloud.StoreCloudConfig(a, []byte(`{"configUpdatedAt":2}`)))
 	storeTotalStats(b, "/api/healthz", false)
 	require.Equal(t, 1, cloud.GetStatsAndClear(b).Requests.Total)
-	require.Equal(t, "bot-2", getCloudConfig(b, 1).GetBlockedUserAgents())
+	configB, _ = subscribedConfig(b)
+	require.Equal(t, "bot-2", configB.GetBlockedUserAgents())
 	require.NotContains(t, b.RateLimitingMap, route)
 
 	otherAPI := httptest.NewServer(api.Config.Handler)
@@ -155,7 +140,7 @@ func TestRequestCountExclusionsInHeartbeat(t *testing.T) {
 	}
 }
 
-func TestGetCloudConfigDuringListDownload(t *testing.T) {
+func TestSubscribedConfigDuringListDownload(t *testing.T) {
 	server := NewServerData()
 	server.Logger = log.CreateLogger("test", "ERROR", false)
 	server.CloudPolicy.CloudConfig.ConfigUpdatedAt = 1
@@ -163,7 +148,10 @@ func TestGetCloudConfigDuringListDownload(t *testing.T) {
 
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		read := make(chan *protos.CloudConfig, 1)
-		go func() { read <- getCloudConfig(server, 0) }()
+		go func() {
+			cfg, _ := subscribedConfig(server)
+			read <- cfg
+		}()
 		select {
 		case cfg := <-read:
 			if cfg.GetConfigUpdatedAt() != 1 || cfg.GetBlockedUserAgents() != "old" {
@@ -177,9 +165,113 @@ func TestGetCloudConfigDuringListDownload(t *testing.T) {
 	defer api.Close()
 	server.AikidoConfig = AikidoConfigData{Token: "AIK_TEST", Endpoint: api.URL}
 	require.True(t, cloud.StoreCloudConfig(server, []byte(`{"configUpdatedAt":2}`)))
-	cfg := getCloudConfig(server, 1)
+	cfg, _ := subscribedConfig(server)
 	require.EqualValues(t, 2, cfg.GetConfigUpdatedAt())
 	require.Equal(t, "new", cfg.GetBlockedUserAgents())
+}
+
+type configTestSubscriber struct {
+	grpc.ServerStreamingServer[protos.CloudConfig]
+	ctx  context.Context
+	sent chan *protos.CloudConfig
+}
+
+func (s *configTestSubscriber) Context() context.Context { return s.ctx }
+func (s *configTestSubscriber) Send(cfg *protos.CloudConfig) error {
+	select {
+	case s.sent <- cfg:
+		return nil
+	case <-s.ctx.Done():
+		return s.ctx.Err()
+	}
+}
+
+func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
+	log.Init()
+	t.Cleanup(log.Uninit)
+	started, release := make(chan struct{}), make(chan struct{})
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == constants.EventsAPI {
+			close(started)
+			<-release
+		}
+		fmt.Fprint(w, `{"configUpdatedAt":1,"blockedUserIds":["blocked"]}`)
+	}))
+	defer api.Close()
+	defer close(release)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	key := ServerKey{Token: "AIK_SLOW_START", ServerPID: 42}
+	t.Cleanup(func() { server_utils.Unregister(key) })
+	sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.CloudConfig)}
+	req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
+	done := make(chan error, 1)
+	go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the daemon did not send its start event")
+	}
+	select {
+	case cfg := <-sub.sent:
+		require.Equal(t, []string{"blocked"}, cfg.BlockedUserIds)
+	case <-ctx.Done():
+		t.Fatal("the policy was held up by the start event")
+	}
+	cancel()
+	require.ErrorIs(t, <-done, context.Canceled)
+}
+
+func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) {
+	log.Init()
+	t.Cleanup(log.Uninit)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		key := ServerKey{Token: "AIK_SUBSCRIBE", ServerPID: 42}
+		site := globals.CreateServer(key)
+		defer server_utils.Unregister(key)
+		site.Logger = log.CreateLogger("subscription", "ERROR", false)
+
+		sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.CloudConfig)}
+		done := make(chan error, 1)
+		req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Packages: map[string]string{"app/example": "1.2.3"}}
+		go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
+		synctest.Wait()
+		select {
+		case <-sub.sent:
+			t.Fatal("sent a snapshot before the initial fetch completed")
+		default:
+		}
+		server_utils.Start(site)
+		require.True(t, proto.Equal(&protos.CloudConfig{}, <-sub.sent))
+
+		otherKey := ServerKey{Token: key.Token, ServerPID: 43}
+		other, _ := server_utils.Register(&protos.Config{Token: otherKey.Token, ServerPid: otherKey.ServerPID})
+		defer server_utils.Unregister(otherKey)
+		initial, _ := subscribedConfig(other)
+		require.Nil(t, initial)
+		server_utils.Start(other)
+		synctest.Wait()
+		select {
+		case <-sub.sent:
+			t.Fatal("the second server's startup sent another empty reply to the first")
+		default:
+		}
+
+		cloud.ApplyCloudConfig(other, CloudConfigData{ConfigUpdatedAt: 1}, nil)
+		synctest.Wait()
+		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 2}, nil)
+		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 3, BlockedUserIds: []string{"blocked"}}, nil)
+		require.EqualValues(t, 1, (<-sub.sent).ConfigUpdatedAt)
+		latest := <-sub.sent
+		require.EqualValues(t, 3, latest.ConfigUpdatedAt)
+		require.Equal(t, []string{"blocked"}, latest.BlockedUserIds)
+		require.Equal(t, "1.2.3", site.Packages["app/example"].Version)
+		cancel()
+		require.ErrorIs(t, <-done, context.Canceled)
+	})
 }
 
 func TestServerSendsLargeCloudConfig(t *testing.T) {
@@ -205,7 +297,7 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 		delete(globals.Servers, key)
 		globals.ServersMutex.Unlock()
 	})
-	expected := getCloudConfig(data, 0)
+	expected, _ := subscribedConfig(data)
 	require.Greater(t, proto.Size(expected), 10*1024*1024)
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -223,14 +315,9 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	client := protos.NewAikidoClient(connection)
-	config, err := client.GetCloudConfig(ctx, &protos.CloudConfigUpdatedAt{
-		Token: key.Token, ServerPid: key.ServerPID,
-	})
+	stream, err := client.SubscribeCloudConfig(ctx, &protos.Config{Token: key.Token, ServerPid: key.ServerPID})
+	require.NoError(t, err)
+	config, err := stream.Recv()
 	require.NoError(t, err)
 	require.True(t, proto.Equal(expected, config), "the complete cloud config must reach the worker")
-	unchanged, err := client.GetCloudConfig(ctx, &protos.CloudConfigUpdatedAt{
-		Token: key.Token, ServerPid: key.ServerPID, ConfigUpdatedAt: config.GetConfigUpdatedAt(),
-	})
-	require.NoError(t, err)
-	require.True(t, proto.Equal(&protos.CloudConfig{}, unchanged))
 }

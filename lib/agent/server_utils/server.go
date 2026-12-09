@@ -30,13 +30,15 @@ func storeConfig(server *ServerData, req *protos.Config) {
 	server.AikidoConfig.Sse = req.GetSse()
 }
 
-func Register(serverKey ServerKey, req *protos.Config) {
+func Register(req *protos.Config) (*ServerData, bool) {
+	serverKey := ServerKey{Token: req.GetToken(), ServerPID: req.GetServerPid()}
 	globals.ServersMutex.Lock()
 	server, exists := globals.GetOrCreateServer(serverKey)
+	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
 	if exists {
 		globals.ServersMutex.Unlock()
 		log.Debugf(log.MainLogger, "Server \"AIK_RUNTIME_***%s\" already exists, skipping registration (server PID: %d)", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
-		return
+		return server, false
 	}
 	log.Infof(log.MainLogger, "Registering server \"AIK_RUNTIME_***%s\" (server PID: %d)...", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
@@ -54,14 +56,22 @@ func Register(serverKey ServerKey, req *protos.Config) {
 
 	log.InfofMainAndServer(server.Logger, "Server \"AIK_RUNTIME_***%s\" (server PID: %d) registered successfully!", utils.AnonymizeToken(serverKey.Token), serverKey.ServerPID)
 
-	atomic.StoreInt64(&server.LastConnectionTime, utils.GetTime())
-
 	// PHP workers can use the local server state before the initial cloud sync
 	// finishes. Holding this lock would make them wait for network I/O and time out.
 	globals.ServersMutex.Unlock()
+	return server, true
+}
 
+func Start(server *ServerData) {
 	cloud.Init(server)
 	cloud.SendStartEvent(server)
+	policy := server.CloudPolicy
+	policy.ConfigCacheMutex.Lock()
+	if policy.CloudConfig.ConfigUpdatedAt == 0 {
+		server.WorkerConfig = &protos.CloudConfig{}
+		policy.NotifyConfigChangedLocked()
+	}
+	policy.ConfigCacheMutex.Unlock()
 
 	// Started after the start event, as the config it returns can be the one enabling realtime updates
 	cloud.StartConfigStreamRoutine(server)

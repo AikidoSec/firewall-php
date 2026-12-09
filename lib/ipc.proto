@@ -5,13 +5,11 @@ package ipc;
 option go_package = "ipc/protos;protos";
 
 service Aikido {
-  rpc OnConfig (Config) returns (Empty);
-  rpc OnPackages(Packages) returns (Empty);
   rpc OnAIUsage (AIUsage) returns (Empty);
   rpc OnDomain (Domain) returns (Empty);
   rpc GetRateLimitingStatus (RateLimitingInfo) returns (RateLimitingStatus);
   rpc OnRequestShutdown (RequestMetadataShutdown) returns (Empty);
-  rpc GetCloudConfig(CloudConfigUpdatedAt) returns (CloudConfig);
+  rpc SubscribeCloudConfig(Config) returns (stream CloudConfig);
   rpc OnUser(User) returns (Empty);
   rpc OnCustomEvent(CustomEvent) returns (Empty);
   rpc OnAttackDetected(AttackDetected) returns (Empty);
@@ -47,12 +45,7 @@ message Config {
   bool localhost_allowed_by_default = 10;
   bool collect_api_schema = 11;
   bool sse = 13;
-}
-
-message Packages {
-  string token = 1;
-  int32 server_pid = 2;
-  map<string, string> packages = 3;
+  map<string, string> packages = 14;
 }
 
 message Domain {
@@ -119,12 +112,6 @@ message Endpoint {
   bool forceProtectionOff = 3;
   RateLimiting rateLimiting = 4;
   repeated string allowedIPAddresses = 5;
-}
-
-message CloudConfigUpdatedAt {
-  string token = 1;
-  int32 server_pid = 2;
-  int64 configUpdatedAt = 3;
 }
 
 message IpList {

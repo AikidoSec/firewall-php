@@ -1,21 +1,81 @@
 package grpc
 
 import (
+	"context"
+	"regexp"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
 	. "main/aikido_types"
 	"main/helpers"
 	"main/ipc/protos"
 	"main/log"
 	"main/utils"
-	"regexp"
-	"runtime"
-	"strings"
-	"time"
+
+	"google.golang.org/grpc"
 )
 
-var (
-	cloudConfigStop   chan struct{}
-	cloudConfigTicker *time.Ticker
-)
+type configClient struct {
+	agent  protos.AikidoClient
+	env    EnvironmentConfigData
+	ctx    context.Context
+	cancel context.CancelFunc
+	conn   *grpc.ClientConn
+	sites  sync.Map
+}
+
+const configReconnectDelay = time.Second
+
+func SyncCloudConfig(server *ServerData) {
+	if c := activeConfig.Load(); c != nil {
+		c.syncSite(server)
+	}
+}
+
+func (c *configClient) syncSite(server *ServerData) {
+	// Bound startup once per site so an unavailable daemon cannot stall subsequent token switches.
+	startup, ready := context.WithTimeout(c.ctx, 5*time.Second)
+	done, exists := c.sites.LoadOrStore(server, startup.Done())
+	if exists {
+		ready()
+	} else {
+		go c.watch(server, ready)
+	}
+	<-done.(<-chan struct{})
+}
+
+func (c *configClient) watch(server *ServerData, firstSnapshot context.CancelFunc) {
+	req := c.subscriptionRequest(server)
+	for c.ctx.Err() == nil {
+		err := c.receiveConfigs(server, req, firstSnapshot)
+		if c.ctx.Err() != nil {
+			return
+		}
+		log.Warnf(nil, "Config subscription for token ending in %q disconnected: %v", utils.AnonymizeToken(req.Token), err)
+		select {
+		case <-c.ctx.Done():
+			return
+		case <-time.After(configReconnectDelay):
+		}
+	}
+}
+
+func (c *configClient) receiveConfigs(server *ServerData, req *protos.Config, firstSnapshot func()) error {
+	stream, err := c.agent.SubscribeCloudConfig(c.ctx, req, grpc.WaitForReady(true))
+	if err != nil {
+		return err
+	}
+	for {
+		config, err := stream.Recv()
+		if err != nil {
+			return err
+		}
+		setCloudConfig(server, config)
+		firstSnapshot()
+	}
+}
 
 func buildIpList(cloudIpList map[string]*protos.IpList) map[string]IpList {
 	ipList := map[string]IpList{}
@@ -85,10 +145,6 @@ func buildUserAgentDetailsFromProto(userAgentDetails map[string]string) map[stri
 }
 
 func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig) {
-	if cloudConfigFromAgent == nil {
-		return
-	}
-
 	server.CloudConfigMutex.Lock()
 	defer server.CloudConfigMutex.Unlock()
 
@@ -148,32 +204,4 @@ func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig
 
 	// Force garbage collection to ensure that the IP blocklists temporary memory is released ASAP
 	runtime.GC()
-}
-
-func StartCloudConfigRoutine() {
-	if cloudConfigStop != nil {
-		return
-	}
-	cloudConfigStop = make(chan struct{})
-	cloudConfigTicker = time.NewTicker(time.Minute)
-
-	go func(stop <-chan struct{}, ticks <-chan time.Time) {
-		for {
-			select {
-			case <-ticks:
-				RefreshCloudConfigForAllServers(10 * time.Second)
-			case <-stop:
-				return
-			}
-		}
-	}(cloudConfigStop, cloudConfigTicker.C)
-}
-
-func stopCloudConfigRoutine() {
-	if cloudConfigStop != nil {
-		cloudConfigTicker.Stop()
-		close(cloudConfigStop)
-		cloudConfigTicker = nil
-		cloudConfigStop = nil
-	}
 }

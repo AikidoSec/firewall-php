@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"io"
 	"main/aikido_types"
 	"main/globals"
 	"main/ipc/protos"
@@ -13,86 +14,84 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
 
-type registrationClient struct {
+type subscriptionAgent struct {
 	protos.AikidoClient
-	pollErr         error
-	successfulPolls int
-	configs         []*protos.Config
-	packages        []*protos.Packages
+	requests []*protos.Config
+	stream   *testConfigStream
 }
 
-func (c *registrationClient) GetCloudConfig(context.Context, *protos.CloudConfigUpdatedAt, ...grpc.CallOption) (*protos.CloudConfig, error) {
-	if c.pollErr != nil {
-		return nil, c.pollErr
+func (a *subscriptionAgent) SubscribeCloudConfig(ctx context.Context, req *protos.Config, _ ...grpc.CallOption) (grpc.ServerStreamingClient[protos.CloudConfig], error) {
+	a.requests = append(a.requests, req)
+	a.stream = &testConfigStream{ctx: ctx, snapshots: make(chan *protos.CloudConfig, 1)}
+	return a.stream, nil
+}
+
+type testConfigStream struct {
+	grpc.ServerStreamingClient[protos.CloudConfig]
+	ctx       context.Context
+	snapshots chan *protos.CloudConfig
+}
+
+func (s *testConfigStream) Recv() (*protos.CloudConfig, error) {
+	select {
+	case cfg, ok := <-s.snapshots:
+		if !ok {
+			return nil, io.EOF
+		}
+		return cfg, nil
+	case <-s.ctx.Done():
+		return nil, s.ctx.Err()
 	}
-	c.successfulPolls++
-	return &protos.CloudConfig{}, nil
 }
 
-func (c *registrationClient) OnConfig(_ context.Context, req *protos.Config, _ ...grpc.CallOption) (*protos.Empty, error) {
-	c.configs = append(c.configs, req)
-	c.pollErr = nil
-	return &protos.Empty{}, nil
-}
-
-func (c *registrationClient) OnPackages(_ context.Context, req *protos.Packages, _ ...grpc.CallOption) (*protos.Empty, error) {
-	c.packages = append(c.packages, req)
-	return &protos.Empty{}, nil
-}
-
-func TestBackgroundPollRestoresMissingRegistration(t *testing.T) {
-	previousClient := client
-	agent := &registrationClient{}
-	client = agent
-	t.Cleanup(func() { client = previousClient })
-	previousEnv := globals.EnvironmentConfig
-	globals.EnvironmentConfig.ServerPID = 42
-	t.Cleanup(func() { globals.EnvironmentConfig = previousEnv })
-
-	config := aikido_types.AikidoConfigData{Token: "AIK_RECOVERY", PlatformName: "fpm-fcgi", Packages: map[string]string{"app/example": "1.2.3"}}
-	worker := globals.GetOrCreateServer(config.Token, config)
-	t.Cleanup(func() { delete(globals.Servers, config.Token) })
-	worker.CloudConfig.ConfigUpdatedAt = 42
-	worker.CloudConfig.Block = 1
-
-	for _, code := range []codes.Code{codes.OK, codes.Canceled, codes.DeadlineExceeded, codes.Unavailable} {
-		agent.pollErr = status.Error(code, "config poll")
-		RefreshCloudConfigForAllServers(time.Second)
-	}
-	require.Empty(t, agent.configs)
-	require.Equal(t, 1, agent.successfulPolls)
-
-	agent.pollErr = status.Error(codes.NotFound, "server not found")
-	require.ErrorIs(t, RefreshCloudConfig(worker, time.Second), agent.pollErr)
-	require.Empty(t, agent.configs)
-	require.Empty(t, agent.packages)
-
+func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		StartCloudConfigRoutine()
-		defer stopCloudConfigRoutine()
-		time.Sleep(time.Minute)
-		synctest.Wait()
-		require.Len(t, agent.packages, 1)
-		time.Sleep(time.Minute)
-		synctest.Wait()
-	})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		agent := &subscriptionAgent{}
+		c := &configClient{agent: agent, ctx: ctx, env: aikido_types.EnvironmentConfigData{ServerPID: 42}}
+		site := globals.NewServerData()
+		site.AikidoConfig = aikido_types.AikidoConfigData{Token: "AIK_TEST", PlatformName: "fpm-fcgi", Packages: map[string]string{"app/example": "1.2.3"}}
 
-	require.Len(t, agent.configs, 1)
-	require.Equal(t, config.Token, agent.configs[0].Token)
-	require.Equal(t, config.PlatformName, agent.configs[0].PlatformName)
-	require.Equal(t, globals.EnvironmentConfig.ServerPID, agent.configs[0].ServerPid)
-	require.Equal(t, 2, agent.successfulPolls)
-	require.EqualValues(t, 42, worker.CloudConfig.ConfigUpdatedAt)
-	require.Equal(t, 1, worker.CloudConfig.Block)
-	require.Len(t, agent.packages, 1)
-	require.Equal(t, config.Token, agent.packages[0].Token)
-	require.Equal(t, globals.EnvironmentConfig.ServerPID, agent.packages[0].ServerPid)
-	require.Equal(t, config.Packages, agent.packages[0].Packages)
+		started := make(chan struct{}, 2)
+		for range 2 {
+			go func() { c.syncSite(site); started <- struct{}{} }()
+		}
+		synctest.Wait()
+		require.Len(t, agent.requests, 1)
+		require.Empty(t, started)
+		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 1, Block: true}
+		synctest.Wait()
+		require.Len(t, started, 2)
+		require.EqualValues(t, 1, site.CloudConfig.ConfigUpdatedAt)
+		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 2, Block: true}
+		synctest.Wait()
+		time.Sleep(time.Minute)
+		require.EqualValues(t, 2, site.CloudConfig.ConfigUpdatedAt)
+		require.Len(t, agent.requests, 1)
+
+		close(agent.stream.snapshots)
+		synctest.Wait()
+		require.Equal(t, 1, site.CloudConfig.Block)
+		time.Sleep(configReconnectDelay)
+		synctest.Wait()
+		require.Len(t, agent.requests, 2)
+		req := agent.requests[1]
+		require.Equal(t, site.AikidoConfig.Token, req.Token)
+		require.Equal(t, site.AikidoConfig.PlatformName, req.PlatformName)
+		require.Equal(t, c.env.ServerPID, req.ServerPid)
+		require.Equal(t, site.AikidoConfig.Packages, req.Packages)
+		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 4}
+		synctest.Wait()
+		require.EqualValues(t, 4, site.CloudConfig.ConfigUpdatedAt)
+		require.Zero(t, site.CloudConfig.Block)
+		cancel()
+		time.Sleep(time.Minute)
+		require.Len(t, agent.requests, 2)
+	})
 }
 
 type largeCloudConfigServer struct {
@@ -100,8 +99,12 @@ type largeCloudConfigServer struct {
 	config *protos.CloudConfig
 }
 
-func (s *largeCloudConfigServer) GetCloudConfig(context.Context, *protos.CloudConfigUpdatedAt) (*protos.CloudConfig, error) {
-	return s.config, nil
+func (s *largeCloudConfigServer) SubscribeCloudConfig(_ *protos.Config, stream grpc.ServerStreamingServer[protos.CloudConfig]) error {
+	if err := stream.Send(s.config); err != nil {
+		return err
+	}
+	<-stream.Context().Done()
+	return stream.Context().Err()
 }
 
 func TestClientReceivesAndAppliesLargeCloudConfig(t *testing.T) {
@@ -128,13 +131,12 @@ func TestClientReceivesAndAppliesLargeCloudConfig(t *testing.T) {
 	connection, err := dialAgent(listener.Addr().String())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = connection.Close() })
-	previousClient := client
-	client = protos.NewAikidoClient(connection)
-	t.Cleanup(func() { client = previousClient })
-
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := &configClient{agent: protos.NewAikidoClient(connection), ctx: ctx}
 	worker := globals.NewServerData()
 	worker.AikidoConfig.Token = "AIK_LARGE_CONFIG_TEST"
-	require.NoError(t, RefreshCloudConfig(worker, 10*time.Second))
+	c.syncSite(worker)
 	require.Equal(t, int64(1), worker.CloudConfig.ConfigUpdatedAt)
 	require.Equal(t, 1, worker.CloudConfig.Block)
 	blocked, _ := utils.IsIpBlocked(nil, worker, "198.51.100.42")
