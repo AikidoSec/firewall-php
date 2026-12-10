@@ -36,20 +36,20 @@ func SyncCloudConfig(server *ServerData) {
 
 func (c *configClient) syncSite(server *ServerData) {
 	// Bound startup once per site so an unavailable daemon cannot stall subsequent token switches.
-	startup, ready := context.WithTimeout(c.ctx, 5*time.Second)
+	startup, cancelStartupWait := context.WithTimeout(c.ctx, 5*time.Second)
 	done, exists := c.sites.LoadOrStore(server, startup.Done())
 	if exists {
-		ready()
+		cancelStartupWait()
 	} else {
-		go c.watch(server, ready)
+		go c.watch(server, cancelStartupWait)
 	}
 	<-done.(<-chan struct{})
 }
 
-func (c *configClient) watch(server *ServerData, firstSnapshot context.CancelFunc) {
+func (c *configClient) watch(server *ServerData, markCloudConfigReady context.CancelFunc) {
 	req := c.subscriptionRequest(server)
 	for c.ctx.Err() == nil {
-		err := c.receiveConfigs(server, req, firstSnapshot)
+		err := c.receiveConfigs(server, req, markCloudConfigReady)
 		if c.ctx.Err() != nil {
 			return
 		}
@@ -62,18 +62,23 @@ func (c *configClient) watch(server *ServerData, firstSnapshot context.CancelFun
 	}
 }
 
-func (c *configClient) receiveConfigs(server *ServerData, req *protos.Config, firstSnapshot func()) error {
-	stream, err := c.agent.SubscribeCloudConfig(c.ctx, req, grpc.WaitForReady(true))
+func (c *configClient) receiveConfigs(server *ServerData, req *protos.Config, markCloudConfigReady func()) error {
+	stream, err := c.agent.SubscribeWorkerConfig(c.ctx, req, grpc.WaitForReady(true))
 	if err != nil {
 		return err
 	}
 	for {
-		config, err := stream.Recv()
+		update, err := stream.Recv()
 		if err != nil {
 			return err
 		}
-		setCloudConfig(server, config)
-		firstSnapshot()
+		switch config := update.Config.(type) {
+		case *protos.WorkerConfigUpdate_CloudConfig:
+			setCloudConfig(server, config.CloudConfig)
+			markCloudConfigReady()
+		case *protos.WorkerConfigUpdate_Sidequest:
+			setSidequestConfig(server, config.Sidequest)
+		}
 	}
 }
 
@@ -142,6 +147,15 @@ func buildUserAgentDetailsFromProto(userAgentDetails map[string]string) map[stri
 		m[key] = buildUserAgentsRegexpFromProto(value)
 	}
 	return m
+}
+
+func setSidequestConfig(server *ServerData, sidequest *protos.SidequestConfig) {
+	server.CloudConfigMutex.Lock()
+	defer server.CloudConfigMutex.Unlock()
+	if sidequest.UpdatedAt > server.Sidequest.GetUpdatedAt() {
+		server.Sidequest = sidequest
+		log.Debugf(nil, "Applied Sidequest revision %d with %d IPs for cloud config revision %d", sidequest.UpdatedAt, len(sidequest.Ips), server.CloudConfig.ConfigUpdatedAt)
+	}
 }
 
 func setCloudConfig(server *ServerData, cloudConfigFromAgent *protos.CloudConfig) {

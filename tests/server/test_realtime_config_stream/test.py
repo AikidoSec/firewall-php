@@ -13,6 +13,7 @@ instead of only polling for them.
 
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import requests
 from testlib import *
@@ -39,6 +40,32 @@ def wait_for_workers(expected_status):
     raise AssertionError(f"Expected HTTP {expected_status} on both workers, got {observed}")
 
 
+def check_sidequest_updates(workers):
+    revision = mock_server_get("/config").json()["configUpdatedAt"]
+    ip = "192.0.2.42"
+
+    def wait_for_sidequest(updated_at, expected_count):
+        message = f"Applied Sidequest revision {updated_at} with {expected_count} IPs for cloud config revision {revision}"
+        for pid in workers:
+            def applied():
+                logs = Path("/var/log").glob(f"aikido-*/aikido-request-processor-*-{pid}.log")
+                return any(message in path.read_text(errors="replace") for path in logs)
+            assert wait_until(applied, 5) is not None, f"Worker {pid} did not report: {message}"
+
+    assert mock_server_get("/api/runtime/sidequest/config").json()["sidequestIPs"] == []
+
+    added_at = time.time_ns() // 1_000_000
+    mock_server_post("/mock/sidequest_ips", {"updatedAt": added_at, "added": [ip], "removed": []}).raise_for_status()
+    wait_for_sidequest(added_at, expected_count=1)
+
+    removed_at = added_at + 1
+    mock_server_post("/mock/sidequest_ips", {"updatedAt": removed_at, "added": [], "removed": [ip]}).raise_for_status()
+    wait_for_sidequest(removed_at, expected_count=0)
+
+    assert mock_server_get("/config").json()["configUpdatedAt"] == revision
+    print(f"FPM workers {sorted(workers)} applied the addition and removal of {ip} at cloud config revision {revision}")
+
+
 def run_test():
     response = php_server_get("/somethingVerySpecific")
     assert_response_code_is(response, 200)
@@ -46,6 +73,8 @@ def run_test():
     workers = wait_for_workers(200) if response.headers["X-PHP-SAPI"] == "fpm-fcgi" else None
 
     assert wait_until(lambda: mock_server_get_stream_connections() > 0, 30) is not None
+    if workers:
+        check_sidequest_updates(workers)
     fetches = mock_server_get_config_fetch_count()
     started = time.monotonic()
     mock_server_set_config_file("change_config_allowed_ip.json")

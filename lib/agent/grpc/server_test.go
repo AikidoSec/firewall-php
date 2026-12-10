@@ -174,15 +174,15 @@ func TestSubscribedConfigDuringListDownload(t *testing.T) {
 }
 
 type configTestSubscriber struct {
-	grpc.ServerStreamingServer[protos.CloudConfig]
+	grpc.ServerStreamingServer[protos.WorkerConfigUpdate]
 	ctx  context.Context
-	sent chan *protos.CloudConfig
+	sent chan *protos.WorkerConfigUpdate
 }
 
 func (s *configTestSubscriber) Context() context.Context { return s.ctx }
-func (s *configTestSubscriber) Send(cfg *protos.CloudConfig) error {
+func (s *configTestSubscriber) Send(update *protos.WorkerConfigUpdate) error {
 	select {
-	case s.sent <- cfg:
+	case s.sent <- update:
 		return nil
 	case <-s.ctx.Done():
 		return s.ctx.Err()
@@ -207,18 +207,18 @@ func TestSubscriptionSendsPolicyBeforeStartEventCompletes(t *testing.T) {
 	defer cancel()
 	key := ServerKey{Token: "AIK_SLOW_START", ServerPID: 42}
 	t.Cleanup(func() { server_utils.Unregister(key) })
-	sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.CloudConfig)}
+	sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.WorkerConfigUpdate)}
 	req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Endpoint: api.URL, ConfigEndpoint: api.URL}
 	done := make(chan error, 1)
-	go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
+	go func() { done <- (&GrpcServer{}).SubscribeWorkerConfig(req, sub) }()
 	select {
 	case <-started:
 	case <-ctx.Done():
 		t.Fatal("the daemon did not send its start event")
 	}
 	select {
-	case cfg := <-sub.sent:
-		require.Equal(t, []string{"blocked"}, cfg.BlockedUserIds)
+	case update := <-sub.sent:
+		require.Equal(t, []string{"blocked"}, update.GetCloudConfig().GetBlockedUserIds())
 	case <-ctx.Done():
 		t.Fatal("the policy was held up by the start event")
 	}
@@ -237,10 +237,10 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		defer server_utils.Unregister(key)
 		site.Logger = log.CreateLogger("subscription", "ERROR", false)
 
-		sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.CloudConfig)}
+		sub := &configTestSubscriber{ctx: ctx, sent: make(chan *protos.WorkerConfigUpdate)}
 		done := make(chan error, 1)
 		req := &protos.Config{Token: key.Token, ServerPid: key.ServerPID, Packages: map[string]string{"app/example": "1.2.3"}}
-		go func() { done <- (&GrpcServer{}).SubscribeCloudConfig(req, sub) }()
+		go func() { done <- (&GrpcServer{}).SubscribeWorkerConfig(req, sub) }()
 		synctest.Wait()
 		select {
 		case <-sub.sent:
@@ -248,7 +248,7 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		default:
 		}
 		server_utils.Start(site)
-		require.True(t, proto.Equal(&protos.CloudConfig{}, <-sub.sent))
+		require.True(t, proto.Equal(&protos.CloudConfig{}, (<-sub.sent).GetCloudConfig()))
 
 		otherKey := ServerKey{Token: key.Token, ServerPID: 43}
 		other, _ := server_utils.Register(&protos.Config{Token: otherKey.Token, ServerPid: otherKey.ServerPID})
@@ -267,8 +267,8 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 		synctest.Wait()
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 2}, nil)
 		cloud.ApplyCloudConfig(site, CloudConfigData{ConfigUpdatedAt: 3, BlockedUserIds: []string{"blocked"}}, nil)
-		require.EqualValues(t, 1, (<-sub.sent).ConfigUpdatedAt)
-		latest := <-sub.sent
+		require.EqualValues(t, 1, (<-sub.sent).GetCloudConfig().GetConfigUpdatedAt())
+		latest := (<-sub.sent).GetCloudConfig()
 		require.EqualValues(t, 3, latest.ConfigUpdatedAt)
 		require.Equal(t, []string{"blocked"}, latest.BlockedUserIds)
 		require.Equal(t, "1.2.3", site.Packages["app/example"].Version)
@@ -283,7 +283,12 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 		ips[i] = "2001:0db8:0000:0000:0000:0000:0000:0001/128"
 	}
 	key := ServerKey{Token: "AIK_LARGE_CONFIG_TEST", ServerPID: 1}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"updatedAt":1000,"enabled":true,"sidequestIPs":["::ffff:192.0.2.42"],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+	}))
+	defer api.Close()
 	data := NewServerData()
+	data.AikidoConfig = AikidoConfigData{Token: key.Token, Endpoint: api.URL}
 	data.Logger = log.CreateLogger("test", "ERROR", false)
 	data.CloudPolicy.CloudConfig.ConfigUpdatedAt = 1
 	data.CloudPolicy.CloudLists = CloudListsData{
@@ -318,9 +323,27 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	client := protos.NewAikidoClient(connection)
-	stream, err := client.SubscribeCloudConfig(ctx, &protos.Config{Token: key.Token, ServerPid: key.ServerPID})
+	stream, err := client.SubscribeWorkerConfig(ctx, &protos.Config{Token: key.Token, ServerPid: key.ServerPID})
 	require.NoError(t, err)
-	config, err := stream.Recv()
+	update, err := stream.Recv()
 	require.NoError(t, err)
-	require.True(t, proto.Equal(expected, config), "the complete cloud config must reach the worker")
+	require.True(t, proto.Equal(expected, update.GetCloudConfig()), "the complete cloud config must reach the worker")
+
+	cloud.FetchSidequestConfig(data)
+	update, err = stream.Recv()
+	require.NoError(t, err)
+	wantSidequest := &protos.SidequestConfig{
+		UpdatedAt: 1000, Enabled: true, Ips: map[string]bool{"192.0.2.42": true},
+		ResponseTimeoutMs: 250, MaxBodySizeBytes: 4096, MaxInflightRequests: 10,
+	}
+	require.True(t, proto.Equal(wantSidequest, update.GetSidequest()))
+
+	second, err := client.SubscribeWorkerConfig(ctx, &protos.Config{Token: key.Token, ServerPid: key.ServerPID})
+	require.NoError(t, err)
+	update, err = second.Recv()
+	require.NoError(t, err)
+	require.True(t, proto.Equal(expected, update.GetCloudConfig()))
+	update, err = second.Recv()
+	require.NoError(t, err)
+	require.True(t, proto.Equal(wantSidequest, update.GetSidequest()))
 }

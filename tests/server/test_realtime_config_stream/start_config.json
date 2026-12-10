@@ -6,5 +6,13 @@
     "blockedUserIds": [],
     "allowedIPAddresses": [],
     "receivedAnyStats": true,
+    "sidequest": {
+        "updatedAt": 1,
+        "enabled": true,
+        "sidequestIPs": [],
+        "responseTimeoutMs": 250,
+        "maxBodySizeBytes": 4096,
+        "maxInflightRequests": 10
+    },
     "block": true
 }

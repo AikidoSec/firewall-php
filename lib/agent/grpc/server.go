@@ -67,7 +67,7 @@ func (s *GrpcServer) OnRequestShutdown(ctx context.Context, req *protos.RequestM
 	return &protos.Empty{}, nil
 }
 
-func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.ServerStreamingServer[protos.CloudConfig]) error {
+func (s *GrpcServer) SubscribeWorkerConfig(req *protos.Config, stream grpc.ServerStreamingServer[protos.WorkerConfigUpdate]) error {
 	if req.GetToken() == "" {
 		return status.Error(codes.InvalidArgument, "missing site token")
 	}
@@ -79,14 +79,23 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 	}
 
 	// Revision zero is the first reply when startup finishes without a policy.
-	lastSentRevision := int64(-1)
+	lastCloudRevision := int64(-1)
+	lastSidequestRevision := int64(-1)
 	for {
 		snapshot, changed := subscribedConfig(server)
-		if snapshot != nil && snapshot.ConfigUpdatedAt != lastSentRevision {
-			if err := stream.Send(snapshot); err != nil {
+		if snapshot != nil && snapshot.ConfigUpdatedAt != lastCloudRevision {
+			update := &protos.WorkerConfigUpdate{Config: &protos.WorkerConfigUpdate_CloudConfig{CloudConfig: snapshot}}
+			if err := stream.Send(update); err != nil {
 				return err
 			}
-			lastSentRevision = snapshot.ConfigUpdatedAt
+			lastCloudRevision = snapshot.ConfigUpdatedAt
+		}
+		if sidequest := sidequestUpdate(server.CloudPolicy, lastSidequestRevision); sidequest != nil {
+			update := &protos.WorkerConfigUpdate{Config: &protos.WorkerConfigUpdate_Sidequest{Sidequest: sidequest}}
+			if err := stream.Send(update); err != nil {
+				return err
+			}
+			lastSidequestRevision = sidequest.UpdatedAt
 		}
 		select {
 		case <-stream.Context().Done():
@@ -95,6 +104,27 @@ func (s *GrpcServer) SubscribeCloudConfig(req *protos.Config, stream grpc.Server
 			return status.Error(codes.NotFound, "site unregistered")
 		case <-changed:
 		}
+	}
+}
+
+func sidequestUpdate(policy *CloudPolicy, lastSent int64) *protos.SidequestConfig {
+	policy.ConfigCacheMutex.Lock()
+	defer policy.ConfigCacheMutex.Unlock()
+	config := &policy.Sidequest
+	if config.Enabled == nil || config.UpdatedAt <= lastSent {
+		return nil
+	}
+	ips := make(map[string]bool, len(config.IPs))
+	for ip := range config.IPs {
+		ips[ip.String()] = true
+	}
+	return &protos.SidequestConfig{
+		UpdatedAt:           config.UpdatedAt,
+		Enabled:             *config.Enabled,
+		Ips:                 ips,
+		ResponseTimeoutMs:   int64(config.ResponseTimeoutMs),
+		MaxBodySizeBytes:    int64(config.MaxBodySizeBytes),
+		MaxInflightRequests: int64(config.MaxInflightRequests),
 	}
 }
 
