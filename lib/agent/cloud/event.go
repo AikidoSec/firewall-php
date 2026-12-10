@@ -26,16 +26,19 @@ func SendCloudRequest(server *ServerData, endpoint string, route string, method 
 		return nil, fmt.Errorf("failed to build API endpoint: %v", err)
 	}
 
-	var requestBody io.Reader
+	var req *http.Request
 	if payload != nil {
-		jsonData, err := json.Marshal(payload)
+		var jsonData []byte
+		jsonData, err = json.Marshal(payload)
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal payload: %v", err)
 		}
-		requestBody = bytes.NewReader(jsonData)
+
+		req, err = http.NewRequest(method, apiEndpoint, bytes.NewBuffer(jsonData))
+	} else {
+		req, err = http.NewRequest(method, apiEndpoint, nil)
 	}
 
-	req, err := http.NewRequest(method, apiEndpoint, requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %v", err)
 	}
