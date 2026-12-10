@@ -7,7 +7,10 @@ import (
 	"main/globals"
 	"main/ipc/protos"
 	"net/netip"
+	"sync/atomic"
 )
+
+var sidequestInflight atomic.Int64
 
 func (s *GrpcServer) ServeSidequest(stream protos.Aikido_ServeSidequestServer) error {
 	lookup, err := stream.Recv()
@@ -31,15 +34,15 @@ func (s *GrpcServer) ServeSidequest(stream protos.Aikido_ServeSidequestServer) e
 		return nil
 	}
 	for {
-		n := s.sidequestInflight.Load()
+		n := sidequestInflight.Load()
 		if n >= int64(settings.MaxInflightRequests) {
 			return nil
 		}
-		if s.sidequestInflight.CompareAndSwap(n, n+1) {
+		if sidequestInflight.CompareAndSwap(n, n+1) {
 			break
 		}
 	}
-	defer s.sidequestInflight.Add(-1)
+	defer sidequestInflight.Add(-1)
 
 	payload := map[string]string{"ipAddress": lookup.IpAddress, "method": lookup.Method, "path": lookup.Path}
 	if lookup.UserId != "" {
