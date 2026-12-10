@@ -173,10 +173,11 @@ type ServerKey struct {
 }
 
 type CloudPolicy struct {
-	CloudConfig   CloudConfigData
-	CloudLists    CloudListsData
-	Sidequest     SidequestConfig
-	ConfigChanged chan struct{}
+	CloudConfig     CloudConfigData
+	CloudLists      CloudListsData
+	Sidequest       SidequestConfig
+	WorkerSidequest *protos.SidequestConfig
+	ConfigChanged   chan struct{}
 
 	// Separate locks let workers read cached policy while a refresh downloads firewall lists.
 	ConfigRefreshMutex sync.Mutex

@@ -278,6 +278,8 @@ func TestConfigSubscriptionDeliversUpdatesWhileSnapshotIsInFlight(t *testing.T) 
 }
 
 func TestServerSendsLargeCloudConfig(t *testing.T) {
+	log.Init()
+	t.Cleanup(log.Uninit)
 	ips := make([]string, 300000)
 	for i := range ips {
 		ips[i] = "2001:0db8:0000:0000:0000:0000:0000:0001/128"
@@ -330,6 +332,7 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 	require.True(t, proto.Equal(expected, update.GetCloudConfig()), "the complete cloud config must reach the worker")
 
 	cloud.FetchSidequestConfig(data)
+	require.Same(t, data.CloudPolicy.WorkerSidequest, sidequestUpdate(data.CloudPolicy, -1))
 	update, err = stream.Recv()
 	require.NoError(t, err)
 	wantSidequest := &protos.SidequestConfig{

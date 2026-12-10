@@ -110,22 +110,11 @@ func (s *GrpcServer) SubscribeWorkerConfig(req *protos.Config, stream grpc.Serve
 func sidequestUpdate(policy *CloudPolicy, lastSent int64) *protos.SidequestConfig {
 	policy.ConfigCacheMutex.Lock()
 	defer policy.ConfigCacheMutex.Unlock()
-	config := &policy.Sidequest
-	if config.Enabled == nil || config.UpdatedAt <= lastSent {
+	snapshot := policy.WorkerSidequest
+	if snapshot == nil || snapshot.UpdatedAt <= lastSent {
 		return nil
 	}
-	ips := make(map[string]bool, len(config.IPs))
-	for ip := range config.IPs {
-		ips[ip.String()] = true
-	}
-	return &protos.SidequestConfig{
-		UpdatedAt:           config.UpdatedAt,
-		Enabled:             *config.Enabled,
-		Ips:                 ips,
-		ResponseTimeoutMs:   int64(config.ResponseTimeoutMs),
-		MaxBodySizeBytes:    int64(config.MaxBodySizeBytes),
-		MaxInflightRequests: int64(config.MaxInflightRequests),
-	}
+	return snapshot
 }
 
 func (s *GrpcServer) OnUser(ctx context.Context, req *protos.User) (*protos.Empty, error) {
