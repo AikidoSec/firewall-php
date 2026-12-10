@@ -182,7 +182,7 @@ func SendHeartbeatEvent(server *ServerData) {
 		MiddlewareInstalled: GetMiddlewareInstalled(server),
 	}
 
-	response, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.EventsAPI, constants.EventsAPIMethod, heartbeatEvent)
+	response, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.EventsAPI, constants.EventsAPIMethod, heartbeatEvent, constants.CloudRequestTimeoutInMs)
 	if err != nil {
 		LogCloudRequestError(server, "Error in sending heartbeat event: ", err)
 		return

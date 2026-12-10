@@ -20,7 +20,7 @@ func WasConfigUpdated(server *ServerData, configUpdatedAt int64) bool {
 }
 
 func CheckConfigUpdatedAt(server *ServerData) {
-	response, err := SendCloudRequest(server, server.AikidoConfig.ConfigEndpoint, constants.ConfigUpdatedAtAPI, constants.ConfigUpdatedAtMethod, nil)
+	response, err := SendCloudRequest(server, server.AikidoConfig.ConfigEndpoint, constants.ConfigUpdatedAtAPI, constants.ConfigUpdatedAtMethod, nil, constants.CloudRequestTimeoutInMs)
 	if err != nil {
 		LogCloudRequestError(server, "Error in sending polling config request: ", err)
 		return
@@ -40,7 +40,7 @@ func CheckConfigUpdatedAt(server *ServerData) {
 }
 
 func FetchAndStoreCloudConfig(server *ServerData) {
-	configResponse, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.ConfigAPI, constants.ConfigAPIMethod, nil)
+	configResponse, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.ConfigAPI, constants.ConfigAPIMethod, nil, constants.CloudRequestTimeoutInMs)
 	if err != nil {
 		LogCloudRequestError(server, "Error in sending config request: ", err)
 		return
@@ -100,7 +100,7 @@ func updateServerSettings(server *ServerData) bool {
 }
 
 func fetchCloudLists(server *ServerData) *ListsConfigData {
-	response, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.ListsAPI, constants.ListsAPIMethod, nil)
+	response, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.ListsAPI, constants.ListsAPIMethod, nil, constants.CloudRequestTimeoutInMs)
 	if err != nil {
 		LogCloudRequestError(server, "Error in sending lists request: ", err)
 		return nil
