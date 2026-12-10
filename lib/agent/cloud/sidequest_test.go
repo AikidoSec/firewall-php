@@ -118,6 +118,34 @@ func TestSidequestIPSync(t *testing.T) {
 	})
 }
 
+func TestSidequestRefreshTimeoutKeepsCachedSettings(t *testing.T) {
+	var requests atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(12 * time.Second):
+			}
+		}
+		fmt.Fprint(w, `{"updatedAt":2,"enabled":true,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+	}))
+	defer api.Close()
+
+	server := NewServerData()
+	server.AikidoConfig = AikidoConfigData{Token: "AIK_TEST", Endpoint: api.URL}
+	server.CloudPolicy.Sidequest.UpdatedAt = 1
+	server.Logger = log.CreateLogger("test", "WARN", false)
+
+	started := time.Now()
+	FetchSidequestConfig(server)
+	require.GreaterOrEqual(t, time.Since(started), 10*time.Second)
+	require.EqualValues(t, 1, server.CloudPolicy.Sidequest.UpdatedAt)
+
+	FetchSidequestConfig(server)
+	require.EqualValues(t, 2, server.CloudPolicy.Sidequest.UpdatedAt)
+}
+
 func TestSidequestPollContinuesDuringConfigFetch(t *testing.T) {
 	server := NewServerData()
 	var fetches atomic.Int32

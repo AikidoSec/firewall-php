@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	. "main/aikido_types"
 	"main/config"
+	"main/constants"
 	"main/log"
 	"maps"
 	"net/http"
@@ -14,7 +15,7 @@ func FetchSidequestConfig(server *ServerData) {
 	if config.GetToken(server) == "" {
 		return
 	}
-	body, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, "/api/runtime/sidequest/config", http.MethodGet, nil)
+	body, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, "/api/runtime/sidequest/config", http.MethodGet, nil, constants.SidequestConfigTimeoutInMs)
 	if err != nil {
 		LogCloudRequestError(server, "Error fetching Sidequest config: ", err)
 		return
