@@ -296,6 +296,10 @@ func getRateLimitingStatus(server *ServerData, method, route, routeParsed, user,
 		return nil
 	}
 
+	if server.CloudPolicy.IsUserExcludedFromRateLimiting(user) {
+		return &protos.RateLimitingStatus{Block: false}
+	}
+
 	endpoint := getRateLimitingDataForEndpoint(server, method, route, routeParsed)
 	if endpoint == nil {
 		return &protos.RateLimitingStatus{Block: false}

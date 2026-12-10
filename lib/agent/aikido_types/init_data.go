@@ -5,6 +5,7 @@ import (
 	"main/ipc/protos"
 	"main/log"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -63,19 +64,20 @@ type RequestCountExclusions struct {
 }
 
 type CloudConfigData struct {
-	Success                  bool                   `json:"success"`
-	ServiceId                int                    `json:"serviceId"`
-	ConfigUpdatedAt          int64                  `json:"configUpdatedAt"`
-	HeartbeatIntervalInMS    int                    `json:"heartbeatIntervalInMS"`
-	Endpoints                []Endpoint             `json:"endpoints"`
-	BlockedUserIds           []string               `json:"blockedUserIds"`
-	BypassedIps              []string               `json:"allowedIPAddresses"`
-	ReceivedAnyStats         bool                   `json:"receivedAnyStats"`
-	Block                    *bool                  `json:"block,omitempty"`
-	BlockNewOutgoingRequests bool                   `json:"blockNewOutgoingRequests"`
-	OutboundDomains          []OutboundDomain       `json:"domains"`
-	EnabledFeatures          []string               `json:"enabledFeatures"`
-	RequestCountExclusions   RequestCountExclusions `json:"requestCountExclusions"`
+	Success                         bool                   `json:"success"`
+	ServiceId                       int                    `json:"serviceId"`
+	ConfigUpdatedAt                 int64                  `json:"configUpdatedAt"`
+	HeartbeatIntervalInMS           int                    `json:"heartbeatIntervalInMS"`
+	Endpoints                       []Endpoint             `json:"endpoints"`
+	BlockedUserIds                  []string               `json:"blockedUserIds"`
+	BypassedIps                     []string               `json:"allowedIPAddresses"`
+	ExcludedUserIdsFromRateLimiting []string               `json:"excludedUserIdsFromRateLimiting"`
+	ReceivedAnyStats                bool                   `json:"receivedAnyStats"`
+	Block                           *bool                  `json:"block,omitempty"`
+	BlockNewOutgoingRequests        bool                   `json:"blockNewOutgoingRequests"`
+	OutboundDomains                 []OutboundDomain       `json:"domains"`
+	EnabledFeatures                 []string               `json:"enabledFeatures"`
+	RequestCountExclusions          RequestCountExclusions `json:"requestCountExclusions"`
 }
 
 type CloudListsData struct {
@@ -181,6 +183,15 @@ type CloudPolicy struct {
 	// Separate locks let workers read cached policy while a refresh downloads firewall lists.
 	ConfigRefreshMutex sync.Mutex
 	ConfigCacheMutex   sync.Mutex
+}
+
+func (p *CloudPolicy) IsUserExcludedFromRateLimiting(userId string) bool {
+	if p == nil || userId == "" {
+		return false
+	}
+	p.ConfigCacheMutex.Lock()
+	defer p.ConfigCacheMutex.Unlock()
+	return slices.Contains(p.CloudConfig.ExcludedUserIdsFromRateLimiting, userId)
 }
 
 func (p *CloudPolicy) NotifyConfigChangedLocked() {
