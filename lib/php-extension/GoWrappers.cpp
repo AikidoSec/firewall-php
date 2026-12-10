@@ -43,6 +43,18 @@ CallbackResult GoContextCallback(int callbackId) {
                 ctx = "METHOD";
                 ret = server.GetMethod();
                 break;
+            case CONTEXT_SIDEQUEST_METHOD:
+                ctx = "SIDEQUEST_METHOD";
+                if (!SG(headers_sent)) {
+                    ret = server.GetVar("REQUEST_METHOD");
+                }
+                break;
+            case CONTEXT_SIDEQUEST_BODY:
+                ctx = "SIDEQUEST_BODY";
+                if (SG(request_info).content_length > 0 && SG(request_info).content_length < INT_MAX) {
+                    ret = server.ReadRawBody(SG(request_info).content_length + 1);
+                }
+                break;
             case CONTEXT_ROUTE:
                 ctx = "ROUTE";
                 ret = server.GetRoute();
@@ -161,7 +173,7 @@ CallbackResult GoContextCallback(int callbackId) {
         return CallbackResult{nullptr, 0};
     }
 
-    if (callbackId == CUSTOM_EVENT_NAME) {
+    if (callbackId == CUSTOM_EVENT_NAME || callbackId == CONTEXT_SIDEQUEST_BODY) {
         AIKIDO_LOG_DEBUG("Callback %s -> (redacted)\n", ctx.c_str());
     } else if (ret.length() > 10000) {
         AIKIDO_LOG_DEBUG("Callback %s -> (Result too large to print)\n", ctx.c_str());

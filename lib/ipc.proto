@@ -10,6 +10,7 @@ service Aikido {
   rpc GetRateLimitingStatus (RateLimitingInfo) returns (RateLimitingStatus);
   rpc OnRequestShutdown (RequestMetadataShutdown) returns (Empty);
   rpc SubscribeWorkerConfig(Config) returns (stream WorkerConfigUpdate);
+  rpc ServeSidequest(stream SidequestRequest) returns (stream SidequestReply);
   rpc OnUser(User) returns (Empty);
   rpc OnCustomEvent(CustomEvent) returns (Empty);
   rpc OnAttackDetected(AttackDetected) returns (Empty);
@@ -139,6 +140,21 @@ message SidequestConfig {
   int64 responseTimeoutMs = 4;
   int64 maxBodySizeBytes = 5;
   int64 maxInflightRequests = 6;
+}
+
+message SidequestRequest {
+  string token = 1;
+  int32 server_pid = 2;
+  string ip_address = 3;
+  string user_id = 4;
+  string method = 5;
+  string path = 6;
+  string continuation_id = 7;
+  bytes body_fields_json = 8;
+}
+
+message SidequestReply {
+  bytes action_json = 1;
 }
 
 message CloudConfig {

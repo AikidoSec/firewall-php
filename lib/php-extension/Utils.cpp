@@ -46,6 +46,8 @@ const char* GetEventName(EVENT_ID event) {
             return "Track";
         case EVENT_GET_AUTO_BLOCKING_STATUS:
             return "GetAutoBlockingStatus";
+        case EVENT_WORKER_SIDEQUEST:
+            return "WorkerSidequest";
         case EVENT_GET_BLOCKING_STATUS:
             return "GetBlockingStatus";
         case EVENT_GET_WHITELISTED_STATUS:

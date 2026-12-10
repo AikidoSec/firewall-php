@@ -22,6 +22,7 @@ class Server {
     std::string GetUrl();
 
     std::string GetBody();
+    std::string ReadRawBody(size_t maxBodyBytes);
 
     std::string GetQuery();
 

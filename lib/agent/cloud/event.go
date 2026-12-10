@@ -3,6 +3,7 @@ package cloud
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +16,7 @@ import (
 	"time"
 )
 
-func SendCloudRequest(server *ServerData, endpoint string, route string, method string, payload interface{}, timeoutInMs int) ([]byte, error) {
+func newCloudRequest(ctx context.Context, server *ServerData, endpoint, route, method string, payload interface{}) (*http.Request, error) {
 	token := config.GetToken(server)
 	if token == "" {
 		return nil, fmt.Errorf("no token set")
@@ -26,29 +27,35 @@ func SendCloudRequest(server *ServerData, endpoint string, route string, method 
 		return nil, fmt.Errorf("failed to build API endpoint: %v", err)
 	}
 
-	var req *http.Request
+	var body io.Reader
 	if payload != nil {
-		var jsonData []byte
-		jsonData, err = json.Marshal(payload)
+		jsonData, err := json.Marshal(payload)
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal payload: %v", err)
 		}
 
-		req, err = http.NewRequest(method, apiEndpoint, bytes.NewBuffer(jsonData))
-	} else {
-		req, err = http.NewRequest(method, apiEndpoint, nil)
+		body = bytes.NewReader(jsonData)
 	}
 
+	req, err := http.NewRequestWithContext(ctx, method, apiEndpoint, body)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %v", err)
 	}
 	req.Header.Set("Authorization", token)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept-Encoding", "gzip")
 	setAgentHeaders(req, server)
+	return req, nil
+}
+
+func SendCloudRequest(server *ServerData, endpoint string, route string, method string, payload interface{}, timeoutInMs int) ([]byte, error) {
+	req, err := newCloudRequest(context.Background(), server, endpoint, route, method, payload)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept-Encoding", "gzip")
 	// Bounded, so a cloud that accepts the connection but never answers cannot block the calling routine forever
 	client := &http.Client{Timeout: time.Duration(timeoutInMs) * time.Millisecond}
-	log.Infof(server.Logger, "[%s] Sending %s request to %s", utils.AnonymizeToken(token), method, apiEndpoint)
+	log.Infof(server.Logger, "[%s] Sending %s request to %s", utils.AnonymizeToken(req.Header.Get("Authorization")), method, req.URL)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to make request: %v", err)

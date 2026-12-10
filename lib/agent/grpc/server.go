@@ -23,6 +23,7 @@ import (
 
 type GrpcServer struct {
 	protos.AikidoServer
+	sidequestInflight atomic.Int64
 }
 
 func (s *GrpcServer) OnAIUsage(ctx context.Context, req *protos.AIUsage) (*protos.Empty, error) {
