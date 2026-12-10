@@ -55,7 +55,9 @@ worker_script_template = """<?php
 $test_dir = '{test_dir}';
 
 $handler = function() use ($test_dir) {{
-    \\aikido\\worker_rinit();
+    if (!\\aikido\\worker_rinit(canSkipRequest: true)) {{
+        return;
+    }}
     try {{
         // Match normal server behavior and reset cwd changes from prior requests.
         chdir($test_dir);

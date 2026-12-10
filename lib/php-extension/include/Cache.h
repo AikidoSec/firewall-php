@@ -5,6 +5,7 @@
 class RequestCache {
    public:
     bool servedSidequest = false;
+    bool sidequestCheckedAtWorkerInit = false;
     std::string rateLimitGroup;
     std::string outgoingRequestUrl;
     std::string outgoingRequestRedirectUrl;

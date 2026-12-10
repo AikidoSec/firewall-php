@@ -39,7 +39,9 @@ Wrap your request handler with these calls to ensure Aikido processes each reque
 // ... Octane bootstrap ...
 
 $handleRequest = static function () use ($worker, $frankenPhpClient, $debugMode) {
-    \aikido\worker_rinit();
+    if (!\aikido\worker_rinit(canSkipRequest: true)) {
+        return;
+    }
     try {
         // Octane request handling logic
     } finally {
@@ -114,7 +116,9 @@ Wrap your request handler with these calls to ensure Aikido processes each reque
 // ... Octane bootstrap ...
 
 $handleRequest = static function () use ($worker, $frankenPhpClient, $debugMode) {
-    \aikido\worker_rinit();
+    if (!\aikido\worker_rinit(canSkipRequest: true)) {
+        return;
+    }
     try {
         // Octane request handling logic
     } finally {
