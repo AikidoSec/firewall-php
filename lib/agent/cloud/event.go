@@ -55,6 +55,9 @@ func SendCloudRequest(server *ServerData, endpoint string, route string, method 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, nil
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("received non-OK response: %s", resp.Status)
 	}
