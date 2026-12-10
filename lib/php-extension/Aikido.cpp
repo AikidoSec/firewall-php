@@ -18,6 +18,7 @@ PHP_MINIT_FUNCTION(aikido) {
         return SUCCESS;
     }
 
+    ObserveSymfonyRouting();
     AIKIDO_GLOBAL(phpLifecycle).HookAll();
 
     AIKIDO_GLOBAL(phpLifecycle).ModuleInit();

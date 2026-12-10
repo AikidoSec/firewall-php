@@ -56,6 +56,7 @@ using json = nlohmann::json;
 #include "HandleTrack.h"
 #include "HandleSetToken.h"
 #include "HandleRegisterParamMatcher.h"
+#include "SymfonyRouting.h"
 #include "HandleWorkerLifecycle.h"
 #include "HandleUrls.h"
 #include "HandleShellExecution.h"

@@ -4,6 +4,7 @@
 
 class RequestCache {
    public:
+    bool hasSymfonyRoute = false;
     std::string rateLimitGroup;
     std::string outgoingRequestUrl;
     std::string outgoingRequestRedirectUrl;

@@ -132,6 +132,11 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	return context.Init(instancePtr, GoContextCallback)
 }
 
+//export RequestProcessorSetSymfonyRoute
+func RequestProcessorSetSymfonyRoute(instancePtr unsafe.Pointer, path, baseURL, route string) bool {
+	return context.SetSymfonyRoute(instance.GetInstance(instancePtr), path, baseURL, route)
+}
+
 //export RequestProcessorSetUser
 func RequestProcessorSetUser(instancePtr unsafe.Pointer, id string, username string) (ok bool) {
 	instance := instance.GetInstance(instancePtr)

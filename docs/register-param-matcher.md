@@ -54,3 +54,9 @@ If a URL segment matches a custom pattern, it will be replaced with `:param_name
 - URL: `/blog/aikido-foo-123-bar` → Route: `/blog/:org_id` (if "org_id" matcher is registered)
 
 If no custom matcher matches, Zen falls back to its default matchers (numbers, UUIDs, dates, etc.).
+
+## Symfony Routing
+
+On PHP 8.2 and later, Zen recognizes Symfony 7.4's `UrlMatcher` and `CompiledUrlMatcher` automatically. For example, requests matching `/articles/{slug}` appear together as `/articles/:slug` in route discovery. For a compiled matcher, rebuild the Symfony routing cache with the Zen extension enabled in the PHP process that warms the cache.
+
+Zen uses its usual URL matching for older caches and when several templates share the same Symfony route name and locale.

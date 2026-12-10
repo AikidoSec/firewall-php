@@ -23,6 +23,7 @@ type RequestContextData struct {
 	Method                        *string
 	Route                         *string
 	RouteParsed                   *string
+	RouteTemplate                 string
 	URL                           *string
 	StatusCode                    *int
 	IP                            *string

@@ -1,0 +1,9 @@
+{
+    "require": {
+        "symfony/http-foundation": "7.4.25",
+        "symfony/routing": "7.4.24"
+    },
+    "config": {
+        "lock": false
+    }
+}

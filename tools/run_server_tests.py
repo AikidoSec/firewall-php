@@ -111,6 +111,16 @@ def print_test_results(s, tests):
     for t in tests:
         print(f"\t- {t}")
 
+def prepare_test(test_dir, server):
+    script = os.path.join(test_dir, "prepare.sh")
+    if not os.path.isfile(script):
+        return True
+    result = subprocess.run(["bash", script, server], cwd=test_dir)
+    if result.returncode == 77:
+        return False
+    result.check_returncode()
+    return True
+
 def handle_test_scenario(data, root_tests_dir, test_lib_dir, server, benchmark, valgrind, debug):
 	_handle_test_scenario_impl(data, root_tests_dir, test_lib_dir, server, benchmark, valgrind, debug)
 
@@ -308,13 +318,15 @@ if __name__ == "__main__":
         random.shuffle(test_dirs)
         if args.max_tests != 0:
             test_dirs = test_dirs[:args.max_tests]
+        test_dirs = [d for d in test_dirs if prepare_test(d, args.server)]
 
         print(f"Starting test run number {i} with {len(test_dirs)} tests...")
         print(f"Tests: {[os.path.basename(os.path.normpath(t)) for t in test_dirs]}")
 
         failed_tests = []
         
-        main(root_folder, test_lib_dir, test_dirs, args.server, args.benchmark, args.valgrind, args.debug)
+        if test_dirs:
+            main(root_folder, test_lib_dir, test_dirs, args.server, args.benchmark, args.valgrind, args.debug)
 
         if len(failed_tests) == 0:
             break
