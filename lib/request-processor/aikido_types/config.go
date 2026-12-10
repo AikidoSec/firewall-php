@@ -27,16 +27,10 @@ type AikidoConfigData struct {
 	Disabled                  bool              `json:"disabled"`
 }
 
-type RateLimiting struct {
-	Enabled        bool
-	MaxRequests    int
-	WindowSizeInMS int
-}
-
 type EndpointData struct {
-	ForceProtectionOff bool
-	RateLimiting       RateLimiting
-	AllowedIPAddresses *netipx.IPSet
+	ForceProtectionOff  bool
+	RateLimitingEnabled bool
+	AllowedIPAddresses  *netipx.IPSet
 }
 
 type WildcardEndpointData struct {

@@ -273,7 +273,7 @@ func ContextSetIsEndpointRateLimitingEnabled(instance *instance.RequestProcessor
 	IsEndpointRateLimitingEnabled := false
 
 	for endpoint := range matchingEndpointConfigs(instance) {
-		if endpoint.RateLimiting.Enabled {
+		if endpoint.RateLimitingEnabled {
 			IsEndpointRateLimitingEnabled = true
 			break
 		}

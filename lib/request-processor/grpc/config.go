@@ -100,14 +100,11 @@ func getEndpointData(ep *protos.Endpoint) EndpointData {
 	if err != nil {
 		log.Errorf(nil, "Error building allowed IP set: %s\n", err)
 	}
-	endpointData := EndpointData{
-		ForceProtectionOff: ep.ForceProtectionOff,
-		RateLimiting: RateLimiting{
-			Enabled: ep.RateLimiting.Enabled,
-		},
-		AllowedIPAddresses: allowedIPSet,
+	return EndpointData{
+		ForceProtectionOff:  ep.ForceProtectionOff,
+		RateLimitingEnabled: ep.RateLimiting.GetEnabled(),
+		AllowedIPAddresses:  allowedIPSet,
 	}
-	return endpointData
 }
 
 func storeEndpointConfig(server *ServerData, ep *protos.Endpoint) {
