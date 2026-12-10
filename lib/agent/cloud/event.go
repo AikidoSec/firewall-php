@@ -8,7 +8,6 @@ import (
 	"io"
 	. "main/aikido_types"
 	"main/config"
-	"main/constants"
 	"main/log"
 	"main/utils"
 	"net/http"
@@ -16,11 +15,7 @@ import (
 	"time"
 )
 
-func SendCloudRequest(server *ServerData, endpoint string, route string, method string, payload interface{}) ([]byte, error) {
-	return sendCloudRequest(server, endpoint, route, method, payload, true)
-}
-
-func sendCloudRequest(server *ServerData, endpoint string, route string, method string, payload interface{}, logPayload bool) ([]byte, error) {
+func SendCloudRequest(server *ServerData, endpoint string, route string, method string, payload interface{}, timeoutInMs int) ([]byte, error) {
 	token := config.GetToken(server)
 	if token == "" {
 		return nil, fmt.Errorf("no token set")
@@ -31,26 +26,16 @@ func sendCloudRequest(server *ServerData, endpoint string, route string, method 
 		return nil, fmt.Errorf("failed to build API endpoint: %v", err)
 	}
 
-	var req *http.Request
+	var requestBody io.Reader
 	if payload != nil {
-		var jsonData []byte
-		jsonData, err = json.Marshal(payload)
+		jsonData, err := json.Marshal(payload)
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal payload: %v", err)
 		}
-
-		if logPayload {
-			log.Infof(server.Logger, "[%s] Sending %s request to %s with size %d and content: %s", utils.AnonymizeToken(token), method, apiEndpoint, len(jsonData), jsonData)
-		} else {
-			log.Infof(server.Logger, "[%s] Sending %s request to %s with size %d", utils.AnonymizeToken(token), method, apiEndpoint, len(jsonData))
-		}
-
-		req, err = http.NewRequest(method, apiEndpoint, bytes.NewBuffer(jsonData))
-	} else {
-		log.Infof(server.Logger, "[%s] Sending %s request to %s", utils.AnonymizeToken(token), method, apiEndpoint)
-		req, err = http.NewRequest(method, apiEndpoint, nil)
+		requestBody = bytes.NewReader(jsonData)
 	}
 
+	req, err := http.NewRequest(method, apiEndpoint, requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %v", err)
 	}
@@ -59,7 +44,8 @@ func sendCloudRequest(server *ServerData, endpoint string, route string, method 
 	req.Header.Set("Accept-Encoding", "gzip")
 	setAgentHeaders(req, server)
 	// Bounded, so a cloud that accepts the connection but never answers cannot block the calling routine forever
-	client := &http.Client{Timeout: constants.CloudRequestTimeoutInMs * time.Millisecond}
+	client := &http.Client{Timeout: time.Duration(timeoutInMs) * time.Millisecond}
+	log.Infof(server.Logger, "[%s] Sending %s request to %s", utils.AnonymizeToken(token), method, apiEndpoint)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to make request: %v", err)
