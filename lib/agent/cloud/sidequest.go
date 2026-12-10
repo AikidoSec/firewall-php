@@ -41,6 +41,7 @@ func FetchSidequestConfig(server *ServerData) {
 	defer policy.ConfigCacheMutex.Unlock()
 	if response.UpdatedAt > policy.Sidequest.UpdatedAt {
 		policy.Sidequest = response.SidequestConfig
+		policy.NotifyConfigChangedLocked()
 	}
 }
 
@@ -75,6 +76,7 @@ func applySidequestIPChanges(server *ServerData, data string) {
 	}
 	maps.Copy(config.IPs, added)
 	config.UpdatedAt = change.UpdatedAt
+	policy.NotifyConfigChangedLocked()
 }
 
 func sidequestIPSet(addresses []netip.Addr) map[netip.Addr]bool {

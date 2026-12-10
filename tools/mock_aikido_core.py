@@ -18,8 +18,7 @@ server_down = False
 php_version = ""
 platform_name = ""
 
-# Incremented every time the config changes, so open config streams know to push an event
-config_version = 0
+stream_events = []
 last_config_updated_at = 0
 
 # Counters used by tests to check how the agent got a config update
@@ -30,8 +29,7 @@ excluded_routes = ['mock_get_events', 'mock_tests_simple', 'mock_down', 'mock_up
                    'mock_get_config_fetch_count', 'mock_get_stream_connections']
 
 def load_config(j):
-    global config_version, last_config_updated_at
-    config_version += 1
+    global last_config_updated_at
     # The agent ignores a config that is not newer than the one it has, so two configs
     # loaded within the same second must still get increasing timestamps.
     configUpdatedAt = max(int(time.time()), last_config_updated_at + 1)
@@ -55,9 +53,12 @@ def load_config(j):
     if "userAgentDetails" in j:
         responses["lists"]["userAgentDetails"] = j["userAgentDetails"]
         del j["userAgentDetails"]
+    if "sidequest" in j:
+        responses["sidequest"] = j.pop("sidequest")
     responses["config"] = j
     responses["config"]["configUpdatedAt"] = configUpdatedAt
     responses["configUpdatedAt"] = { "serviceId": 1, "configUpdatedAt": configUpdatedAt }
+    stream_events.append(("config-updated", responses["configUpdatedAt"]))
     print(f"Loaded new runtime config!")
 
 def gzip_response(data):
@@ -114,22 +115,22 @@ def get_runtime_stream():
     global stream_connection_count
     stream_connection_count += 1
 
-    def event_stream(last_version):
+    def event_stream(next_event):
         # Lines starting with a colon are comments, which clients use to detect a live connection
         yield ": connected\n\n"
         seconds_since_keep_alive = 0
         while True:
-            if config_version != last_version:
-                last_version = config_version
-                payload = json.dumps({"configUpdatedAt": responses["configUpdatedAt"].get("configUpdatedAt", 0)})
-                yield f"event: config-updated\ndata: {payload}\n\n"
+            while next_event < len(stream_events):
+                name, data = stream_events[next_event]
+                next_event += 1
+                yield f"event: {name}\ndata: {json.dumps(data)}\n\n"
             time.sleep(0.2)
             seconds_since_keep_alive += 0.2
             if seconds_since_keep_alive >= 15:
                 seconds_since_keep_alive = 0
                 yield ": keep-alive\n\n"
 
-    response = Response(event_stream(config_version), mimetype='text/event-stream')
+    response = Response(event_stream(len(stream_events)), mimetype='text/event-stream')
     response.headers['Cache-Control'] = 'no-cache'
     response.headers['X-Accel-Buffering'] = 'no'
     return response
@@ -159,8 +160,22 @@ def mock_set_config():
 
 @app.route('/mock/push_config_updated', methods=['POST'])
 def mock_push_config_updated():
-    global config_version
-    config_version += 1
+    stream_events.append(("config-updated", responses["configUpdatedAt"]))
+    return gzip_response({})
+
+@app.route('/api/runtime/sidequest/config', methods=['GET'])
+def get_sidequest_config():
+    if "sidequest" not in responses:
+        return "", 404
+    return gzip_response(responses["sidequest"])
+
+@app.route('/mock/sidequest_ips', methods=['POST'])
+def mock_update_sidequest_ips():
+    change = request.get_json()
+    current = responses["sidequest"]
+    ips = set(current["sidequestIPs"]).difference(change["removed"]).union(change["added"])
+    responses["sidequest"] = {**current, "updatedAt": change["updatedAt"], "sidequestIPs": sorted(ips)}
+    stream_events.append(("sidequest-ips-changed", change))
     return gzip_response({})
 
 @app.route('/mock/down', methods=['POST'])

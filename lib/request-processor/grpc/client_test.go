@@ -23,28 +23,36 @@ type subscriptionAgent struct {
 	stream   *testConfigStream
 }
 
-func (a *subscriptionAgent) SubscribeCloudConfig(ctx context.Context, req *protos.Config, _ ...grpc.CallOption) (grpc.ServerStreamingClient[protos.CloudConfig], error) {
+func (a *subscriptionAgent) SubscribeWorkerConfig(ctx context.Context, req *protos.Config, _ ...grpc.CallOption) (grpc.ServerStreamingClient[protos.WorkerConfigUpdate], error) {
 	a.requests = append(a.requests, req)
-	a.stream = &testConfigStream{ctx: ctx, snapshots: make(chan *protos.CloudConfig, 1)}
+	a.stream = &testConfigStream{ctx: ctx, updates: make(chan *protos.WorkerConfigUpdate, 1)}
 	return a.stream, nil
 }
 
 type testConfigStream struct {
-	grpc.ServerStreamingClient[protos.CloudConfig]
-	ctx       context.Context
-	snapshots chan *protos.CloudConfig
+	grpc.ServerStreamingClient[protos.WorkerConfigUpdate]
+	ctx     context.Context
+	updates chan *protos.WorkerConfigUpdate
 }
 
-func (s *testConfigStream) Recv() (*protos.CloudConfig, error) {
+func (s *testConfigStream) Recv() (*protos.WorkerConfigUpdate, error) {
 	select {
-	case cfg, ok := <-s.snapshots:
+	case update, ok := <-s.updates:
 		if !ok {
 			return nil, io.EOF
 		}
-		return cfg, nil
+		return update, nil
 	case <-s.ctx.Done():
 		return nil, s.ctx.Err()
 	}
+}
+
+func cloudUpdate(config *protos.CloudConfig) *protos.WorkerConfigUpdate {
+	return &protos.WorkerConfigUpdate{Config: &protos.WorkerConfigUpdate_CloudConfig{CloudConfig: config}}
+}
+
+func sidequestUpdate(config *protos.SidequestConfig) *protos.WorkerConfigUpdate {
+	return &protos.WorkerConfigUpdate{Config: &protos.WorkerConfigUpdate_Sidequest{Sidequest: config}}
 }
 
 func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
@@ -62,18 +70,29 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		}
 		synctest.Wait()
 		require.Len(t, agent.requests, 1)
+		const ip = "192.0.2.42"
+		added := sidequestUpdate(&protos.SidequestConfig{UpdatedAt: 1, Ips: map[string]bool{ip: true}})
+		agent.stream.updates <- added
+		synctest.Wait()
+		require.True(t, site.Sidequest.Ips[ip])
 		require.Empty(t, started)
-		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 1, Block: true}
+		agent.stream.updates <- cloudUpdate(&protos.CloudConfig{ConfigUpdatedAt: 1, Block: true})
 		synctest.Wait()
 		require.Len(t, started, 2)
 		require.EqualValues(t, 1, site.CloudConfig.ConfigUpdatedAt)
-		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 2, Block: true}
+		agent.stream.updates <- cloudUpdate(&protos.CloudConfig{ConfigUpdatedAt: 2, Block: true})
 		synctest.Wait()
+		require.True(t, site.Sidequest.Ips[ip])
+		agent.stream.updates <- sidequestUpdate(&protos.SidequestConfig{UpdatedAt: 2})
+		agent.stream.updates <- added
+		synctest.Wait()
+		require.EqualValues(t, 2, site.Sidequest.UpdatedAt)
+		require.NotContains(t, site.Sidequest.Ips, ip)
 		time.Sleep(time.Minute)
 		require.EqualValues(t, 2, site.CloudConfig.ConfigUpdatedAt)
 		require.Len(t, agent.requests, 1)
 
-		close(agent.stream.snapshots)
+		close(agent.stream.updates)
 		synctest.Wait()
 		require.Equal(t, 1, site.CloudConfig.Block)
 		time.Sleep(configReconnectDelay)
@@ -84,7 +103,7 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		require.Equal(t, site.AikidoConfig.PlatformName, req.PlatformName)
 		require.Equal(t, c.env.ServerPID, req.ServerPid)
 		require.Equal(t, site.AikidoConfig.Packages, req.Packages)
-		agent.stream.snapshots <- &protos.CloudConfig{ConfigUpdatedAt: 4}
+		agent.stream.updates <- cloudUpdate(&protos.CloudConfig{ConfigUpdatedAt: 4})
 		synctest.Wait()
 		require.EqualValues(t, 4, site.CloudConfig.ConfigUpdatedAt)
 		require.Zero(t, site.CloudConfig.Block)
@@ -99,8 +118,8 @@ type largeCloudConfigServer struct {
 	config *protos.CloudConfig
 }
 
-func (s *largeCloudConfigServer) SubscribeCloudConfig(_ *protos.Config, stream grpc.ServerStreamingServer[protos.CloudConfig]) error {
-	if err := stream.Send(s.config); err != nil {
+func (s *largeCloudConfigServer) SubscribeWorkerConfig(_ *protos.Config, stream grpc.ServerStreamingServer[protos.WorkerConfigUpdate]) error {
+	if err := stream.Send(cloudUpdate(s.config)); err != nil {
 		return err
 	}
 	<-stream.Context().Done()

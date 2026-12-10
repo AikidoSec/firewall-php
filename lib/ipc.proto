@@ -9,7 +9,7 @@ service Aikido {
   rpc OnDomain (Domain) returns (Empty);
   rpc GetRateLimitingStatus (RateLimitingInfo) returns (RateLimitingStatus);
   rpc OnRequestShutdown (RequestMetadataShutdown) returns (Empty);
-  rpc SubscribeCloudConfig(Config) returns (stream CloudConfig);
+  rpc SubscribeWorkerConfig(Config) returns (stream WorkerConfigUpdate);
   rpc OnUser(User) returns (Empty);
   rpc OnCustomEvent(CustomEvent) returns (Empty);
   rpc OnAttackDetected(AttackDetected) returns (Empty);
@@ -123,6 +123,22 @@ message IpList {
 message OutboundDomain {
   string hostname = 1;
   bool block = 2;
+}
+
+message WorkerConfigUpdate {
+  oneof config {
+    CloudConfig cloud_config = 1;
+    SidequestConfig sidequest = 2;
+  }
+}
+
+message SidequestConfig {
+  int64 updatedAt = 1;
+  bool enabled = 2;
+  map<string, bool> ips = 3;
+  int64 responseTimeoutMs = 4;
+  int64 maxBodySizeBytes = 5;
+  int64 maxInflightRequests = 6;
 }
 
 message CloudConfig {
