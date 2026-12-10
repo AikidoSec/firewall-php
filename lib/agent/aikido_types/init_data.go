@@ -4,6 +4,7 @@ import (
 	"main/constants"
 	"main/ipc/protos"
 	"main/log"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -86,6 +87,15 @@ type CloudListsData struct {
 	UserAgentDetails    map[string]string
 }
 
+type SidequestConfig struct {
+	UpdatedAt           int64               `json:"updatedAt"`
+	Enabled             *bool               `json:"enabled"`
+	ResponseTimeoutMs   int                 `json:"responseTimeoutMs"`
+	MaxBodySizeBytes    int                 `json:"maxBodySizeBytes"`
+	MaxInflightRequests int                 `json:"maxInflightRequests"`
+	IPs                 map[netip.Addr]bool `json:"-"`
+}
+
 type IpsData struct {
 	Key         string   `json:"key"`
 	Source      string   `json:"source"`
@@ -134,6 +144,7 @@ type ServerDataPolling struct {
 	HeartbeatTicker             *time.Ticker
 	ConfigPollingRoutineChannel chan struct{}
 	ConfigPollingTicker         *time.Ticker
+	SidequestTicker             *time.Ticker
 	ConfigStreamRoutineChannel  chan struct{}
 	RateLimitingChannel         chan struct{}
 	RateLimitingTicker          *time.Ticker
@@ -147,6 +158,7 @@ func NewServerDataPolling() *ServerDataPolling {
 		HeartbeatTicker:             time.NewTicker(10 * time.Minute),
 		ConfigPollingRoutineChannel: make(chan struct{}),
 		ConfigPollingTicker:         time.NewTicker(1 * time.Minute),
+		SidequestTicker:             time.NewTicker(time.Minute),
 		ConfigStreamRoutineChannel:  make(chan struct{}),
 		RateLimitingChannel:         make(chan struct{}),
 		RateLimitingTicker:          time.NewTicker(constants.MinRateLimitingIntervalInMs * time.Millisecond),
@@ -163,6 +175,7 @@ type ServerKey struct {
 type CloudPolicy struct {
 	CloudConfig   CloudConfigData
 	CloudLists    CloudListsData
+	Sidequest     SidequestConfig
 	ConfigChanged chan struct{}
 
 	// Separate locks let workers read cached policy while a refresh downloads firewall lists.
@@ -194,6 +207,7 @@ type ServerData struct {
 
 	ConfigStreamRefreshMutex     sync.Mutex
 	ConfigStreamLastRefreshStart time.Time
+	SidequestEventRefreshAt      time.Time
 
 	// Polling data for the server, including mutex used to sync access to polling data across the go routines
 	PollingData *ServerDataPolling
@@ -278,6 +292,7 @@ const (
 func NewServerData() *ServerData {
 	return &ServerData{
 		CloudPolicy:             &CloudPolicy{},
+		SidequestEventRefreshAt: time.Now(),
 		SessionID:               newSessionID(),
 		Hostnames:               make(map[string]map[uint32]uint64),
 		HostnamesQueue:          NewQueue[string](MaxNumberOfStoredHostnames),
