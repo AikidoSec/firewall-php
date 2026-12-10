@@ -15,6 +15,12 @@ if (extension_loaded('aikido')) {
         echo "Rate limit exceeded";
         exit();
     }
+
+    if ($decision->block) {
+        http_response_code(500);
+        echo "Unexpected block ({$decision->type}, {$decision->trigger})";
+        return;
+    }
 }
 
 echo "Request successful!";

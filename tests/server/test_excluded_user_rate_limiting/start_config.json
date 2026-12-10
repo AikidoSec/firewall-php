@@ -4,7 +4,7 @@
     "heartbeatIntervalInMS": 600000,
     "endpoints": [
         {
-            "method": "GET",
+            "method": "POST",
             "route": "/",
             "forceProtectionOff": false,
             "graphql": null,
