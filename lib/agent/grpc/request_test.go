@@ -7,6 +7,7 @@ import (
 	"time"
 
 	. "main/aikido_types"
+	"main/cloud"
 	"main/ipc/protos"
 	"main/log"
 	"main/rate_limiting"
@@ -39,6 +40,29 @@ func TestRateLimitPrefersRequestPath(t *testing.T) {
 			require.Equal(t, "PATCH", getRateLimitingDataForEndpoint(server, "PATCH", path, grouped).Method)
 		})
 	}
+}
+
+func TestRateLimitSkipsExcludedUsers(t *testing.T) {
+	server := NewServerData()
+	server.Logger = log.CreateLogger("test", "ERROR", false)
+	cloud.ApplyCloudConfig(server, CloudConfigData{
+		ConfigUpdatedAt:                 1,
+		ExcludedUserIdsFromRateLimiting: []string{"vip"},
+		Endpoints: []Endpoint{
+			{Method: "GET", Route: "/", RateLimiting: RateLimiting{Enabled: true, WindowSizeInMS: 60000, MaxRequests: 1}},
+		},
+	}, nil)
+	status := func(user, group string) bool {
+		return getRateLimitingStatus(server, "GET", "/", "/", user, "192.0.2.1", group).Block
+	}
+	for range 5 {
+		require.False(t, status("vip", ""), "excluded user must never be limited")
+		require.False(t, status("vip", "team"), "exclusion beats rate limit groups")
+	}
+	require.False(t, status("alice", ""))
+	require.True(t, status("alice", ""), "other users are still limited")
+	require.False(t, status("", "team"), "group counters are not consumed by the excluded user")
+	require.True(t, status("", "team"))
 }
 
 func TestRateLimitingCatchesUpAfterDelayedTicks(t *testing.T) {

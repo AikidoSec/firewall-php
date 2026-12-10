@@ -1534,7 +1534,6 @@ jobs:
             test-ssrf,
             test-stored-ssrf-no-context,
             test-stored-ssrf,
-            test-excluded-user-from-rate-limiting,
             test-outbound-domain-blocking,
             test-allowed-ip-for-routes,
             test-api-spec-large-body,
