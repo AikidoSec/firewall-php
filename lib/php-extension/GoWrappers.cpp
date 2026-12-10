@@ -45,7 +45,7 @@ CallbackResult GoContextCallback(int callbackId) {
                 break;
             case CONTEXT_SIDEQUEST_METHOD:
                 ctx = "SIDEQUEST_METHOD";
-                if (!SG(headers_sent) && !requestCache.sidequestCheckedAtWorkerInit) {
+                if (!SG(headers_sent)) {
                     ret = server.GetVar("REQUEST_METHOD");
                 }
                 break;

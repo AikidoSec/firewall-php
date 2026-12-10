@@ -106,11 +106,7 @@ PHP_RSHUTDOWN_FUNCTION(aikido) {
 
 // Initializes Aikido for the current FrankenPHP worker request.
 PHP_FUNCTION(worker_rinit) {
-    zend_bool canSkipRequest = false;
-    ZEND_PARSE_PARAMETERS_START(0, 1)
-        Z_PARAM_OPTIONAL
-        Z_PARAM_BOOL(canSkipRequest)
-    ZEND_PARSE_PARAMETERS_END();
+    ZEND_PARSE_PARAMETERS_NONE();
 
     if (!AIKIDO_GLOBAL(isFrankenPhpWorkerMode)) {
         zend_throw_exception(
@@ -127,14 +123,9 @@ PHP_FUNCTION(worker_rinit) {
         AIKIDO_GLOBAL(requestProcessorInstance).SendEvent(EVENT_WORKER_SIDEQUEST, action);
         AIKIDO_GLOBAL(action).Execute(action);
         if (AIKIDO_GLOBAL(requestCache).servedSidequest) {
-            if (canSkipRequest) {
-                aikido_do_request_shutdown();
-                RETURN_FALSE;
-            }
             CallPhpExit();
         }
     }
-    AIKIDO_GLOBAL(requestCache).sidequestCheckedAtWorkerInit = true;
     RETURN_TRUE;
 }
 

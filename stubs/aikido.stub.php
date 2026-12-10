@@ -150,12 +150,10 @@ namespace aikido {
     /**
      * Call at the start of each request when running in a persistent worker
      * (FrankenPHP worker mode, Laravel Octane).
-     * With canSkipRequest enabled, false means Zen sent the response and
-     * finished request cleanup. Return from the worker callback immediately.
      *
      * @see https://github.com/AikidoSec/firewall-php/blob/main/docs/frankenphp-worker.md
      */
-    function worker_rinit(bool $canSkipRequest = false): bool
+    function worker_rinit(): bool
     {
     }
 

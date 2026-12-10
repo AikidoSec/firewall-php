@@ -34,9 +34,7 @@ require __DIR__ . '/../vendor/autoload.php';
 $app = require_once __DIR__ . '/../bootstrap/app.php';
 
 while (frankenphp_handle_request(function () use ($app) {
-    if (!\aikido\worker_rinit(canSkipRequest: true)) {
-        return;
-    }
+    \aikido\worker_rinit();
     try {
         // Your application logic
     } finally {
