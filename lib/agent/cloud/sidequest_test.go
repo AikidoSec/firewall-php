@@ -70,23 +70,18 @@ func TestSidequestIPSync(t *testing.T) {
 		FetchSidequestConfig(server)
 		assertIPs(1000, "192.0.2.1")
 		require.True(t, *server.CloudPolicy.Sidequest.Enabled)
-		initialSnapshot := server.CloudPolicy.WorkerSidequest
 
 		changeIPs(`{"updatedAt":1002,"added":["2001:db8::1"],"removed":["::ffff:192.0.2.1"]}`)
 		changeIPs(`{"updatedAt":1001,"added":[],"removed":["2001:db8::1"]}`)
 		changeIPs(`{"updatedAt":1003,"added":["192.0.2.2"],"removed":["::ffff:192.0.2.2"]}`)
 		changeIPs(`{"updatedAt":1003,"added":["192.0.2.2","invalid"],"removed":["2001:db8::1"]}`)
 		assertIPs(1002, "2001:db8::1")
-		require.Equal(t, map[string]bool{"192.0.2.1": true}, initialSnapshot.Ips)
-		currentSnapshot := server.CloudPolicy.WorkerSidequest
-		require.Equal(t, map[string]bool{"2001:db8::1": true}, currentSnapshot.Ips)
 		require.EqualValues(t, 1, fetches.Load())
 
 		time.Sleep(10 * time.Second)
 		configUpdated := sseEvent{name: "config-updated", data: `{"configUpdatedAt":50}`}
 		handleConfigStreamEvent(server, configUpdated)
 		assertIPs(1002, "2001:db8::1")
-		require.Same(t, currentSnapshot, server.CloudPolicy.WorkerSidequest)
 		require.EqualValues(t, 2, fetches.Load())
 
 		setSnapshot(1003, true, `[]`)

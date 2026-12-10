@@ -5,7 +5,6 @@ import (
 	. "main/aikido_types"
 	"main/config"
 	"main/constants"
-	"main/ipc/protos"
 	"main/log"
 	"maps"
 	"net/http"
@@ -42,7 +41,7 @@ func FetchSidequestConfig(server *ServerData) {
 	defer policy.ConfigCacheMutex.Unlock()
 	if response.UpdatedAt > policy.Sidequest.UpdatedAt {
 		policy.Sidequest = response.SidequestConfig
-		publishSidequestSnapshotLocked(policy)
+		policy.NotifyConfigChangedLocked()
 	}
 }
 
@@ -77,23 +76,6 @@ func applySidequestIPChanges(server *ServerData, data string) {
 	}
 	maps.Copy(config.IPs, added)
 	config.UpdatedAt = change.UpdatedAt
-	publishSidequestSnapshotLocked(policy)
-}
-
-func publishSidequestSnapshotLocked(policy *CloudPolicy) {
-	config := &policy.Sidequest
-	ips := make(map[string]bool, len(config.IPs))
-	for ip := range config.IPs {
-		ips[ip.String()] = true
-	}
-	policy.WorkerSidequest = &protos.SidequestConfig{
-		UpdatedAt:           config.UpdatedAt,
-		Enabled:             *config.Enabled,
-		Ips:                 ips,
-		ResponseTimeoutMs:   int64(config.ResponseTimeoutMs),
-		MaxBodySizeBytes:    int64(config.MaxBodySizeBytes),
-		MaxInflightRequests: int64(config.MaxInflightRequests),
-	}
 	policy.NotifyConfigChangedLocked()
 }
 
