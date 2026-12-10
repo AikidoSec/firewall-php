@@ -34,6 +34,7 @@ def load_config(j):
     # loaded within the same second must still get increasing timestamps.
     configUpdatedAt = max(int(time.time()), last_config_updated_at + 1)
     last_config_updated_at = configUpdatedAt
+    responses["listsByToken"] = j.pop("listsByToken", {})
     responses["lists"] = { "success": True, "serviceId": j["serviceId"] }
     if "blockedIPAddresses" in j:
         responses["lists"]["blockedIPAddresses"] = j["blockedIPAddresses"]
@@ -102,7 +103,8 @@ def get_lists_config():
             "error": "Accept-Encoding header must include 'gzip' for firewall lists endpoint"
         }), 400
 
-    return gzip_response(responses["lists"])
+    overrides = responses.get("listsByToken", {}).get(request.headers.get("Authorization"), {})
+    return gzip_response({**responses["lists"], **overrides})
 
 @app.route('/api/runtime/stream', methods=['GET'])
 def get_runtime_stream():
