@@ -22,7 +22,7 @@ static inline std::string GetEventCacheField(std::string EventCache::*field) {
 /*
     Callback wrapper called by the RequestProcessor (GO) whenever it needs data from PHP (C++ extension).
 */
-CallbackResult GoContextCallback(int callbackId) {
+CallbackResult GoContextCallback(int callbackId, const size_t* maxBytes) {
     std::string ctx;
     std::string ret;
 
@@ -156,7 +156,7 @@ CallbackResult GoContextCallback(int callbackId) {
         AIKIDO_LOG_DEBUG("Exception in GoContextCallback: %s\n", e.what());
     }
 
-    if (!ret.length()) {
+    if (ret.empty() || !callback_result_fits(ret.size(), maxBytes)) {
         AIKIDO_LOG_DEBUG("Callback %s -> NULL\n", ctx.c_str());
         return CallbackResult{nullptr, 0};
     }

@@ -15,9 +15,9 @@ func TestProxyTrustChangesBetweenRequestsSharingOneServer(t *testing.T) {
 
 			callback := GetContext(requestInstance).Callback
 			callbackCalls := 0
-			GetContext(requestInstance).Callback = func(processor *instance.RequestProcessorInstance, contextID int) string {
+			GetContext(requestInstance).Callback = func(processor *instance.RequestProcessorInstance, contextID int, maxBytes ...int64) string {
 				callbackCalls++
-				return callback(processor, contextID)
+				return callback(processor, contextID, maxBytes...)
 			}
 
 			for _, testCase := range []struct {

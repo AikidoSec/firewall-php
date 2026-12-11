@@ -72,8 +72,12 @@ typedef struct {
     int   len;
 } CallbackResult;
 
-typedef CallbackResult (*ContextCallback)(int);
+static inline int callback_result_fits(size_t size, const size_t *max_bytes) {
+    return max_bytes == NULL || size <= *max_bytes;
+}
 
-static CallbackResult call(ContextCallback callback, int callback_id) {
-    return callback(callback_id);
+typedef CallbackResult (*ContextCallback)(int, const size_t *max_bytes);
+
+static CallbackResult call(ContextCallback callback, int callback_id, const size_t *max_bytes) {
+    return callback(callback_id, max_bytes);
 }
