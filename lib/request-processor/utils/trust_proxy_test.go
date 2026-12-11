@@ -45,6 +45,10 @@ func TestProxyTrustIPSelection(t *testing.T) {
 		{"IPv4 nonnumeric port", "true", "10.0.0.1", "8.8.8.8:not-a-port", "8.8.8.8", true},
 		{"bracketed IPv6", "true", "10.0.0.1", "[2001:4860::1]", "2001:4860::1", true},
 		{"IPv6 port", "true", "10.0.0.1", "[2001:4860::1]:8080", "2001:4860::1", true},
+		{"scoped IPv6 hop", "2", "10.0.0.1", "fe80::1%eth0,9.9.9.9", "fe80::1", true},
+		{"scoped IPv6 with port", "2", "10.0.0.1", "[fe80::2%wlan0]:8080,9.9.9.9", "fe80::2", true},
+		{"empty IPv6 zone", "2", "10.0.0.1", "fe80::1%,9.9.9.9", "10.0.0.1", true},
+		{"IPv4 with zone", "2", "10.0.0.1", "8.8.8.8%eth0,9.9.9.9", "10.0.0.1", true},
 		{"missing header", "1", "10.0.0.1", "", "10.0.0.1", true},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
