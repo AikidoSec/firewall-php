@@ -12,7 +12,7 @@ import (
 	"unsafe"
 )
 
-type CallbackFunction func(*instance.RequestProcessorInstance, int) string
+type CallbackFunction func(*instance.RequestProcessorInstance, int, ...int64) string
 
 const maxCustomEventsPerRequest = 25
 
@@ -54,6 +54,42 @@ type RequestContextData struct {
 	RouteParamsParsed             *map[string]interface{}
 	RouteParamsParsedFlattened    *map[string]string
 	PathTraversalCandidates       *map[string]map[string]string
+}
+
+func PHPContextCallback(instance *instance.RequestProcessorInstance, contextId int, maxBytes ...int64) string {
+	if instance == nil {
+		return ""
+	}
+
+	contextCallbackPtr := instance.GetContextCallback()
+	if contextCallbackPtr == nil {
+		return ""
+	}
+
+	contextCallback := (C.ContextCallback)(contextCallbackPtr)
+	var limit *C.size_t
+	if len(maxBytes) > 0 {
+		if len(maxBytes) != 1 || maxBytes[0] < 0 {
+			return ""
+		}
+		n := C.size_t(maxBytes[0])
+		limit = &n
+	}
+	result := C.call(contextCallback, C.int(contextId), limit)
+	if result.data == nil {
+		return ""
+	}
+
+	goContextData := C.GoStringN(result.data, C.int(result.len))
+
+	/*
+		In order to pass dynamic strings from the PHP extension (C++), we need a dynamically allocated buffer, that is allocated by the C++ extension.
+		This buffer needs to be freed by the RequestProcessor (Go) once it has finished copying the data.
+	*/
+	C.free(unsafe.Pointer(result.data))
+	// Remove invalid UTF8 characters (normalize)
+	goContextData = strings.ToValidUTF8(goContextData, "")
+	return goContextData
 }
 
 func GetServerPID() int32 {

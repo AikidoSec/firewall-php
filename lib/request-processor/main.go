@@ -87,34 +87,6 @@ func RequestProcessorInit(platformName string, serverPID int32) (initOk bool) {
 	return true
 }
 
-func GoContextCallback(instance *instance.RequestProcessorInstance, contextId int) string {
-	if instance == nil {
-		return ""
-	}
-
-	contextCallbackPtr := instance.GetContextCallback()
-	if contextCallbackPtr == nil {
-		return ""
-	}
-
-	contextCallback := (C.ContextCallback)(contextCallbackPtr)
-	result := C.call(contextCallback, C.int(contextId))
-	if result.data == nil {
-		return ""
-	}
-
-	goContextData := C.GoStringN(result.data, C.int(result.len))
-
-	/*
-		In order to pass dynamic strings from the PHP extension (C++), we need a dynamically allocated buffer, that is allocated by the C++ extension.
-		This buffer needs to be freed by the RequestProcessor (Go) once it has finished copying the data.
-	*/
-	C.free(unsafe.Pointer(result.data))
-	// Remove invalid UTF8 characters (normalize)
-	goContextData = strings.ToValidUTF8(goContextData, "")
-	return goContextData
-}
-
 //export RequestProcessorContextInit
 func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	instance := instance.GetInstance(instancePtr)
@@ -129,7 +101,7 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 		return false
 	}
 
-	return context.Init(instancePtr, GoContextCallback)
+	return context.Init(instancePtr, context.PHPContextCallback)
 }
 
 //export RequestProcessorSetUser

@@ -14,7 +14,7 @@ import (
 var TestContext map[string]string
 var TestServer *ServerData // Test server for unit tests
 
-func UnitTestsCallback(instance *instance.RequestProcessorInstance, context_id int) string {
+func UnitTestsCallback(instance *instance.RequestProcessorInstance, context_id int, _ ...int64) string {
 	switch context_id {
 	case C.CONTEXT_REMOTE_ADDRESS:
 		return TestContext["remoteAddress"]
