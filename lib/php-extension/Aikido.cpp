@@ -117,6 +117,15 @@ PHP_FUNCTION(worker_rinit) {
 
     aikido_do_request_init();
 
+    // A warm worker can run its handler without including another PHP file with the automatic request check.
+    if (!IsAikidoDisabledOrBypassed()) {
+        std::string action;
+        AIKIDO_GLOBAL(requestProcessorInstance).SendEvent(EVENT_WORKER_SIDEQUEST, action);
+        AIKIDO_GLOBAL(action).Execute(action);
+        if (AIKIDO_GLOBAL(requestCache).servedSidequest) {
+            CallPhpExit();
+        }
+    }
     RETURN_TRUE;
 }
 

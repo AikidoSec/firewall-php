@@ -129,7 +129,9 @@ bool RequestProcessorInstance::SendEvent(EVENT_ID eventId, std::string& output) 
         return true;
     }
 
-    AIKIDO_LOG_DEBUG("Got event reply: %s\n", charPtr);
+    if (eventId != EVENT_GET_AUTO_BLOCKING_STATUS && eventId != EVENT_WORKER_SIDEQUEST) {
+        AIKIDO_LOG_DEBUG("Got event reply: %s\n", charPtr);
+    }
 
     output = charPtr;
     free(charPtr);
@@ -288,7 +290,9 @@ void RequestProcessorInstance::RequestShutdown() {
         return;
     }
 
-    SendPostRequestEvent();
+    if (!AIKIDO_GLOBAL(requestCache).servedSidequest) {
+        SendPostRequestEvent();
+    }
     this->requestInitialized = false;
 }
 

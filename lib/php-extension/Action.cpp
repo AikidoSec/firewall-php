@@ -1,4 +1,26 @@
 #include "Includes.h"
+extern "C" {
+#include "ext/standard/base64.h"
+}
+
+static ACTION_STATUS serveSidequest(const json& event) {
+    std::string encoded = event.at("bodyBase64");
+    zend_string *body = php_base64_decode_ex(reinterpret_cast<const unsigned char*>(encoded.data()), encoded.size(), true);
+    if (!body) {
+        return CONTINUE;
+    }
+    for (const auto& header : event.at("headers").items()) {
+        CallPhpFunctionWithOneParam("header", header.key() + ": " + header.value().get<std::string>());
+    }
+    CallPhpFunctionWithOneParam("http_response_code", event.at("status").get<int>());
+    if (ZSTR_LEN(body)) {
+        CallPhpFunctionWithOneParam("header", "Content-Length: " + std::to_string(ZSTR_LEN(body)));
+        PHPWRITE(ZSTR_VAL(body), ZSTR_LEN(body));
+    }
+    zend_string_release(body);
+    AIKIDO_GLOBAL(requestCache).servedSidequest = true;
+    return EXIT;
+}
 
 ACTION_STATUS Action::executeThrow(json &event) {
     int _code = event["code"].get<int>();
@@ -79,6 +101,8 @@ ACTION_STATUS Action::Execute(std::string &event) {
         return executeThrow(eventJson);
     } else if (actionType == "exit") {
         return executeExit(eventJson);
+    } else if (actionType == "sidequest") {
+        return serveSidequest(eventJson);
     } else if (actionType == "store") {
         return executeStore(eventJson);
     } else if (actionType == "warning_message") {

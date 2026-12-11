@@ -121,6 +121,10 @@ std::string Server::GetBody() {
         return this->GetPost();
     }
 
+    return ReadRawBody(maxBodyBytes);
+}
+
+std::string Server::ReadRawBody(size_t maxBodyBytes) {
     auto closeStream = [](php_stream* stream) { php_stream_close(stream); };
     std::unique_ptr<php_stream, decltype(closeStream)> stream(
         php_stream_open_wrapper("php://input", "rb", REPORT_ERRORS, NULL), closeStream);
@@ -129,7 +133,7 @@ std::string Server::GetBody() {
     }
 
     std::string result;
-    result.reserve(SG(read_post_bytes));
+    result.reserve(std::min<size_t>(SG(read_post_bytes), maxBodyBytes));
     char buffer[8192];
     while (result.size() < maxBodyBytes) {
         const size_t remaining = maxBodyBytes - result.size();

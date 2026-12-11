@@ -36,6 +36,7 @@ type RequestContextData struct {
 	IsEndpointProtectionTurnedOff *bool
 	IsEndpointIpAllowed           *int
 	IsEndpointRateLimited         bool
+	CheckedAtWorkerInit           bool
 	UserAgent                     *string
 	UserId                        string
 	UserName                      string
