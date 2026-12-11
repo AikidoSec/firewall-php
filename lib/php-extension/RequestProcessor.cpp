@@ -281,6 +281,7 @@ void RequestProcessorInstance::LoadConfig(const std::string& userProvidedToken) 
     AIKIDO_LOG_INFO("Reloading Aikido config...\n");
     // Attribute accumulated stats to the old site before selecting the new one.
     this->ReportStats();
+    AIKIDO_GLOBAL(checkedAutoBlock) = false;
     std::string initJson = GetInitData();
     requestProcessor.requestProcessorConfigUpdateFn(this->requestProcessorInstance, GoCreateString(initJson));
 }
