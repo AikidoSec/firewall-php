@@ -6,6 +6,7 @@ import (
 	"main/helpers"
 	"main/instance"
 	"net"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"runtime"
@@ -222,35 +223,20 @@ func getClientIpFromHeader(value string, config TrustProxyConfig) string {
 
 func parseIPsFromHeader(value string) []string {
 	parts := strings.Split(value, ",")
-	for i := range parts {
-		ip := strings.TrimSpace(parts[i])
-
-		// If it's already a valid IP (prevents splitting on ':' for IPv6)
-		if isIP(ip) {
-			parts[i] = ip
-			continue
-		}
-
-		// Normalize bracketed IPv6 without port: "[2001:db8::1]" -> "2001:db8::1"
+	for i, part := range parts {
+		ip := strings.TrimSpace(part)
 		if strings.HasPrefix(ip, "[") && strings.HasSuffix(ip, "]") {
 			ip = ip[1 : len(ip)-1]
-			parts[i] = ip
-			continue
-		}
-
-		if strings.HasPrefix(ip, "[") {
-			if closingBracket := strings.Index(ip, "]:"); closingBracket > 0 {
-				parts[i] = ip[1:closingBracket]
-				continue
+		} else if strings.HasPrefix(ip, "[") || strings.Count(ip, ":") == 1 {
+			if host, _, err := net.SplitHostPort(ip); err == nil {
+				ip = host
 			}
 		}
-
-		if strings.Count(ip, ":") == 1 {
-			parts[i] = strings.SplitN(ip, ":", 2)[0]
-			continue
+		if strings.Contains(ip, "%") {
+			if addr, err := netip.ParseAddr(ip); err == nil {
+				ip = addr.WithZone("").String()
+			}
 		}
-
-		// Leave as-is; will validate below
 		parts[i] = ip
 	}
 
