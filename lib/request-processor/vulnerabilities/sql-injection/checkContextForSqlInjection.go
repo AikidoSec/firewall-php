@@ -59,7 +59,6 @@ func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 		return true
 	}
 
-	// User input is alphanumerical (with underscores allowed)
 	if isAlphanumeric(lowerInput) {
 		return true
 	}
