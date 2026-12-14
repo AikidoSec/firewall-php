@@ -53,7 +53,10 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	return nil
 }
 
-var isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
+var (
+	isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
+	isAllDigits    = regexp.MustCompile(`^\d+$`).MatchString
+)
 
 func skipSQLCheck(lowerQuery, lowerInput string) bool {
 	if !strings.Contains(lowerQuery, lowerInput) {
@@ -67,6 +70,5 @@ func skipSQLCheck(lowerQuery, lowerInput string) bool {
 
 	// Check if user input is a valid comma-separated list of numbers
 	cleanedInputForList := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
-	match, _ := regexp.MatchString(`^\d+$`, cleanedInputForList)
-	return match
+	return isAllDigits(cleanedInputForList)
 }
