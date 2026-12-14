@@ -20,36 +20,17 @@ var (
  * if it's a possible SQL Injection, if so the function returns an InterceptorResult
  */
 func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sql string, operation string, dialect string) *utils.InterceptorResult {
-	trimmedSql := helpers.TrimInvisible(sql)
+	query := sqlQuery{trimmed: helpers.TrimInvisible(sql)}
 	dialectId := utils.GetSqlDialectFromString(dialect)
-
-	var lowerQuery string
-	shouldCheckSQL := func(input string) bool {
-		if len(input) <= 1 || len(input) > len(trimmedSql) {
-			return false
-		}
-
-		if lowerQuery == "" {
-			lowerQuery = strings.ToLower(trimmedSql)
-		}
-
-		lowerInput := strings.ToLower(input)
-		if !strings.Contains(lowerQuery, lowerInput) || isAlphanumeric(lowerInput) {
-			return false
-		}
-
-		withoutSeparators := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
-		return !isAllDigits(withoutSeparators)
-	}
 
 	for _, source := range context.SOURCES {
 		for str, path := range source.CacheGet(instance) {
 			input := helpers.TrimInvisible(str)
-			if !shouldCheckSQL(input) {
+			if !query.shouldCheckSQL(input) {
 				continue
 			}
 
-			if zen_internals.DetectSQLInjection(trimmedSql, input, dialectId) == 1 {
+			if zen_internals.DetectSQLInjection(query.trimmed, input, dialectId) == 1 {
 				return &utils.InterceptorResult{
 					Operation:     operation,
 					Kind:          utils.Sql_injection,
@@ -65,4 +46,27 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 		}
 	}
 	return nil
+}
+
+type sqlQuery struct {
+	trimmed string
+	lower   string
+}
+
+func (q *sqlQuery) shouldCheckSQL(input string) bool {
+	if len(input) <= 1 || len(input) > len(q.trimmed) {
+		return false
+	}
+
+	if q.lower == "" {
+		q.lower = strings.ToLower(q.trimmed)
+	}
+
+	lowerInput := strings.ToLower(input)
+	if !strings.Contains(q.lower, lowerInput) || isAlphanumeric(lowerInput) {
+		return false
+	}
+
+	withoutSeparators := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
+	return !isAllDigits(withoutSeparators)
 }
