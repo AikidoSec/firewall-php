@@ -56,7 +56,6 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 var isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
 
 func skipSQLCheck(lowerQuery, lowerInput string) bool {
-	// User input not in query
 	if !strings.Contains(lowerQuery, lowerInput) {
 		return true
 	}
