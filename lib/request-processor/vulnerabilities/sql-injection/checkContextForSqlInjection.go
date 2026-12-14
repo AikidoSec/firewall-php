@@ -10,6 +10,11 @@ import (
 	"strings"
 )
 
+var (
+	isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
+	isAllDigits    = regexp.MustCompile(`^\d+$`).MatchString
+)
+
 /**
  * This function goes over all the different input types in the context and checks
  * if it's a possible SQL Injection, if so the function returns an InterceptorResult
@@ -19,19 +24,28 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
 	var lowerQuery string
+	shouldCheckSQL := func(input string) bool {
+		if len(input) <= 1 || len(input) > len(trimmedSql) {
+			return false
+		}
+
+		if lowerQuery == "" {
+			lowerQuery = strings.ToLower(trimmedSql)
+		}
+
+		lowerInput := strings.ToLower(input)
+		if !strings.Contains(lowerQuery, lowerInput) || isAlphanumeric(lowerInput) {
+			return false
+		}
+
+		withoutSeparators := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
+		return !isAllDigits(withoutSeparators)
+	}
+
 	for _, source := range context.SOURCES {
-		mapss := source.CacheGet(instance)
-
-		for str, path := range mapss {
+		for str, path := range source.CacheGet(instance) {
 			input := helpers.TrimInvisible(str)
-			if len(input) <= 1 || len(input) > len(trimmedSql) {
-				continue
-			}
-
-			if lowerQuery == "" {
-				lowerQuery = strings.ToLower(trimmedSql)
-			}
-			if skipSQLCheck(lowerQuery, strings.ToLower(input)) {
+			if !shouldCheckSQL(input) {
 				continue
 			}
 
@@ -51,24 +65,4 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 		}
 	}
 	return nil
-}
-
-var (
-	isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
-	isAllDigits    = regexp.MustCompile(`^\d+$`).MatchString
-)
-
-func skipSQLCheck(lowerQuery, lowerInput string) bool {
-	if !strings.Contains(lowerQuery, lowerInput) {
-		return true
-	}
-
-	// User input is alphanumerical (with underscores allowed)
-	if isAlphanumeric(lowerInput) {
-		return true
-	}
-
-	// Check if user input is a valid comma-separated list of numbers
-	cleanedInputForList := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
-	return isAllDigits(cleanedInputForList)
 }
