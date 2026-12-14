@@ -20,17 +20,18 @@ var (
  * if it's a possible SQL Injection, if so the function returns an InterceptorResult
  */
 func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sql string, operation string, dialect string) *utils.InterceptorResult {
-	query := sqlQuery{trimmed: helpers.TrimInvisible(sql)}
+	trimmedSql := helpers.TrimInvisible(sql)
+	lowerQuery := strings.ToLower(trimmedSql)
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
 	for _, source := range context.SOURCES {
 		for str, path := range source.CacheGet(instance) {
 			input := helpers.TrimInvisible(str)
-			if !query.shouldCheckSQL(input) {
+			if skipSQLCheck(lowerQuery, input, len(trimmedSql)) {
 				continue
 			}
 
-			if zen_internals.DetectSQLInjection(query.trimmed, input, dialectId) == 1 {
+			if zen_internals.DetectSQLInjection(trimmedSql, input, dialectId) == 1 {
 				return &utils.InterceptorResult{
 					Operation:     operation,
 					Kind:          utils.Sql_injection,
@@ -48,25 +49,22 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	return nil
 }
 
-type sqlQuery struct {
-	trimmed string
-	lower   string
-}
-
-func (q *sqlQuery) shouldCheckSQL(input string) bool {
-	if len(input) <= 1 || len(input) > len(q.trimmed) {
-		return false
-	}
-
-	if q.lower == "" {
-		q.lower = strings.ToLower(q.trimmed)
+func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
+	if len(input) <= 1 || len(input) > queryLength {
+		return true
 	}
 
 	lowerInput := strings.ToLower(input)
-	if !strings.Contains(q.lower, lowerInput) || isAlphanumeric(lowerInput) {
-		return false
+	if !strings.Contains(lowerQuery, lowerInput) {
+		return true
 	}
 
-	withoutSeparators := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
-	return !isAllDigits(withoutSeparators)
+	// User input is alphanumerical (with underscores allowed)
+	if isAlphanumeric(lowerInput) {
+		return true
+	}
+
+	// Check if user input is a valid comma-separated list of numbers
+	cleanedInputForList := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
+	return isAllDigits(cleanedInputForList)
 }
