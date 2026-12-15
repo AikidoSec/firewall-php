@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/stretchr/testify v1.12.1
-	google.golang.org/grpc v1.84.0
+	google.golang.org/grpc v1.84.1
 	google.golang.org/protobuf v1.36.12
 )
 
