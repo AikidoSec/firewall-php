@@ -42,6 +42,41 @@ func TestRateLimitPrefersRequestPath(t *testing.T) {
 	}
 }
 
+func TestRateLimitByIP(t *testing.T) {
+	for _, tc := range []struct {
+		first, second string
+		shared        bool
+	}{
+		{"192.0.2.1", "192.0.2.1", true},
+		{"192.0.2.1", "192.0.2.2", false},
+		{"2001:db8:0:1::1", "2001:0DB8:0000:0001:abcd:0:0:2", true},
+		{"2001:db8:0:1::1", "2001:db8:0:2::1", false},
+		{"fe80::1%en0", "fe80::2%2", true},
+		{"::ffff:192.0.2.1", "192.0.2.1", true},
+		{"::ffff:192.0.2.1", "0:0:0:0:0:ffff:c000:201", true},
+		{"::ffff:192.0.2.1", "0:0:0:0:0:ffff:c000:202", false},
+		{"2001:db8::1/64", "2001:db8::2", false},
+	} {
+		t.Run(tc.first+" and "+tc.second, func(t *testing.T) {
+			server := NewServerData()
+			server.Logger = log.CreateLogger("test", "ERROR", false)
+			server.CloudPolicy.CloudConfig.Endpoints = []Endpoint{
+				{Method: "GET", Route: "/", RateLimiting: RateLimiting{Enabled: true, WindowSizeInMS: 60000, MaxRequests: 1}},
+			}
+			rate_limiting.UpdateConfig(server)
+
+			first := getRateLimitingStatus(server, "GET", "/", "/", "", tc.first, "")
+			second := getRateLimitingStatus(server, "GET", "/", "/", "", tc.second, "")
+			require.False(t, first.Block)
+			require.Equal(t, tc.shared, second.Block)
+			if tc.shared {
+				require.Equal(t, "ip", second.Trigger)
+				require.Positive(t, second.RetryAfter)
+			}
+		})
+	}
+}
+
 func TestRateLimitSkipsExcludedUsers(t *testing.T) {
 	server := NewServerData()
 	server.Logger = log.CreateLogger("test", "ERROR", false)

@@ -10,6 +10,7 @@ import (
 	"main/log"
 	"main/rate_limiting"
 	"main/utils"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -291,6 +292,20 @@ func getRateLimitingDataForEndpoint(server *ServerData, method, route, routePars
 	return wildcardMatches[0]
 }
 
+func ipRateLimitBucket(ip string) string {
+	if !strings.Contains(ip, ":") {
+		return ip
+	}
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || !addr.Is6() {
+		return ip
+	}
+	if addr.Is4In6() {
+		return addr.Unmap().String()
+	}
+	return netip.PrefixFrom(addr, 64).Masked().Addr().String()
+}
+
 func getRateLimitingStatus(server *ServerData, method, route, routeParsed, user, ip, rateLimitGroup string) *protos.RateLimitingStatus {
 	if server == nil {
 		return nil
@@ -319,14 +334,19 @@ func getRateLimitingStatus(server *ServerData, method, route, routeParsed, user,
 		trigger = "user"
 	}
 
+	bucket := key
+	if trigger == "ip" {
+		bucket = ipRateLimitBucket(ip)
+	}
+
 	// Keep the threshold check and increment atomic across concurrent requests.
 	endpoint.Mutex.Lock()
 	now := time.Now()
 	rate_limiting.AdvanceEndpointQueues(endpoint, now)
 
-	window := countsMap[key]
+	window := countsMap[bucket]
 	if window == nil || window.Total < endpoint.Config.MaxRequests {
-		incrementSlidingWindowEntry(countsMap, key)
+		incrementSlidingWindowEntry(countsMap, bucket)
 		endpoint.Mutex.Unlock()
 		return &protos.RateLimitingStatus{Block: false}
 	}
