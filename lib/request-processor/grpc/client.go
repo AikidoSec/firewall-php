@@ -117,8 +117,7 @@ func GetRateLimitingStatus(instance *instance.RequestProcessorInstance, server *
 	return RateLimitingStatus
 }
 
-/* Send request metadata (route, method & status code) to Aikido Agent via gRPC */
-func OnRequestShutdown(params RequestShutdownParams) {
+func OnRequestShutdown(req *protos.RequestMetadataShutdown) {
 	if client == nil {
 		return
 	}
@@ -126,29 +125,12 @@ func OnRequestShutdown(params RequestShutdownParams) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	_, err := client.OnRequestShutdown(ctx, &protos.RequestMetadataShutdown{
-		Token:               params.Token,
-		ServerPid:           globals.EnvironmentConfig.ServerPID,
-		Method:              params.Method,
-		Route:               params.Route,
-		RouteParsed:         params.RouteParsed,
-		StatusCode:          int32(params.StatusCode),
-		User:                params.User,
-		UserAgent:           params.UserAgent,
-		Ip:                  params.IP,
-		Url:                 params.Url,
-		RateLimitGroup:      params.RateLimitGroup,
-		ApiSpec:             params.APISpec,
-		RateLimited:         params.RateLimited,
-		IsWebScanner:        params.IsWebScanner,
-		ShouldDiscoverRoute: params.ShouldDiscoverRoute,
-	})
-	if err != nil {
-		log.Warnf(nil, "Could not send request metadata %v %v %v: %v", params.Method, params.Route, params.StatusCode, err)
+	if _, err := client.OnRequestShutdown(ctx, req); err != nil {
+		log.Warnf(nil, "Could not send request metadata %v %v %v: %v", req.Method, req.Route, req.StatusCode, err)
 		return
 	}
 
-	log.Debugf(nil, "Request metadata sent via socket (%v %v %v)", params.Method, params.Route, params.StatusCode)
+	log.Debugf(nil, "Request metadata sent via socket (%v %v %v)", req.Method, req.Route, req.StatusCode)
 }
 
 func OnUserEvent(server *ServerData, token string, id string, username string, ip string) {
