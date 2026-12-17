@@ -1388,11 +1388,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - php_image: php:8.4.28-apache-bookworm
-          - php_image: php:8.6.0-apache-trixie
-            # The upgrade test starts with Zen 1.4.0, which has no PHP 8.6 extension.
-            skip_tests: control-test-update-aikido
+        php_image: ['php:8.4.28-apache-bookworm', 'php:8.6.0-apache-trixie']
     steps:
 
       - name: Checkout zen-demo-php
@@ -1417,13 +1413,12 @@ jobs:
           echo "#!/usr/bin/env bash" > ./zen-demo-php/.fly/scripts/aikido.sh
           echo "dpkg -i -E \"/var/www/html/aikido-php-firewall.${ARCH}.deb\"" >> ./zen-demo-php/.fly/scripts/aikido.sh
       - name: Run Firewall QA Tests
-        uses: AikidoSec/firewall-tester-action@05546cc81cac6224cd1ab9d298fa73ca2b7d7a26 # v1.1.5
+        uses: AikidoSec/firewall-tester-action@b60feb36ec02cddea62afc1d159d4d3b38a17d74 # v1.1.6
         with:
           dockerfile_path: ./zen-demo-php/Dockerfile.qa-control-apache-mod-php
           build_args: PHP_IMAGE=${{ matrix.php_image }}
           app_env_file: ./zen-demo-php/.env.qa
           test_suite: php-control
-          skip_tests: ${{ matrix.skip_tests }}
 
   test_php_qa_action_controlling_tests_apache_php_fpm:
     name: QA apache-php-fpm
