@@ -1381,7 +1381,7 @@ jobs:
           python3 run_server_tests.py ../tests/server ../tests/testlib --server=${{ matrix.server }} --max-runs=3
 
   test_php_apache_zts_event:
-    name: Apache ZTS mod_php (event MPM) php-8.6
+    name: Apache zts php-8.6 apache-mod-php-event x86_64
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     needs: [build_deb]
