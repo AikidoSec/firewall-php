@@ -75,11 +75,6 @@ void PhpLifecycle::ModuleShutdown() {
         AIKIDO_LOG_INFO("Uninitializing Aikido Agent...\n");
         AIKIDO_GLOBAL(agent).Uninit();
         UnhookAll();
-    } else {
-        #ifndef ZTS
-            AIKIDO_LOG_INFO("Module shutdown NOT called on main PID. Uninitializing Aikido Request Processor...\n");
-            requestProcessor.Uninit();
-        #endif
     }
 }
 

@@ -1,12 +1,27 @@
 #include "Includes.h"
 
-RequestProcessor requestProcessor;
+static RequestProcessor requestProcessor;
+
+void* RequestProcessor::CreateInstance(uint64_t threadId) {
+    std::lock_guard<std::mutex> lock(this->syncMutex);
+
+    // Load the Go runtime after fork so PHP-FPM workers start their own runtime threads.
+    if (!this->Init()) {
+        if (this->libHandle) {
+            dlclose(this->libHandle);
+            this->libHandle = nullptr;
+        }
+        return nullptr;
+    }
+
+    void* instance = this->createInstanceFn(threadId, GoContextCallback);
+    if (instance) {
+        ++this->activeInstances;
+    }
+    return instance;
+}
 
 bool RequestProcessor::Init() {
-    #ifdef ZTS
-        std::lock_guard<std::mutex> lock(this->syncMutex);
-    #endif
-
     if (this->initFailed) {
         return false;
     }
@@ -97,13 +112,14 @@ static std::string GetInitData() {
     return NormalizeAndDumpJson(initData);
 }
 
-void RequestProcessor::Uninit() {
-    #ifdef ZTS
-        std::lock_guard<std::mutex> lock(this->syncMutex);
-    #endif
-    if (!this->libHandle) {
+void RequestProcessor::DestroyInstance(uint64_t threadId) {
+    std::lock_guard<std::mutex> lock(this->syncMutex);
+    this->destroyInstanceFn(threadId);
+    if (--this->activeInstances != 0) {
         return;
     }
+
+    this->requestProcessorUninitFn(nullptr);
     dlclose(this->libHandle);
     this->libHandle = nullptr;
     AIKIDO_LOG_INFO("Aikido Request Processor unloaded!\n");
@@ -215,24 +231,14 @@ bool RequestProcessorInstance::RequestInit() {
     const std::string sapiName = sapi_module.name;
     const bool servesMultipleSites = sapiName == "apache2handler" || sapiName == "frankenphp" || sapiName == "fpm-fcgi";
     const bool reloadConfig = servesMultipleSites || AIKIDO_GLOBAL(disable) || AIKIDO_GLOBAL(token).empty();
-    if (reloadConfig) {
+    if (reloadConfig || !this->requestProcessorInstance) {
         this->LoadConfig();
     }
 
-    // Load the Go runtime after fork so PHP-FPM workers start their own runtime threads.
-    if (!requestProcessor.Init()) {
-        return false;
-    }
-
-    if (this->requestProcessorInstance == nullptr && requestProcessor.createInstanceFn != nullptr) {
-        if (!reloadConfig) {
-            this->LoadConfig();
-        }
+    if (!this->requestProcessorInstance) {
         this->threadId = GetThreadID();
-
-        this->requestProcessorInstance = requestProcessor.createInstanceFn(this->threadId, GoContextCallback);
-        if (this->requestProcessorInstance == nullptr) {
-            AIKIDO_LOG_ERROR("Failed to create Go RequestProcessorInstance!\n");
+        this->requestProcessorInstance = requestProcessor.CreateInstance(this->threadId);
+        if (!this->requestProcessorInstance) {
             return false;
         }
         if (!requestProcessor.initInstanceFn(this->requestProcessorInstance, GoCreateString(GetInitData()))) {
@@ -297,17 +303,8 @@ void RequestProcessorInstance::RequestShutdown() {
 }
 
 RequestProcessorInstance::~RequestProcessorInstance() {
-    if (!requestProcessor.initFailed && requestProcessor.requestProcessorUninitFn && this->requestProcessorInstance != nullptr) {
-        AIKIDO_LOG_INFO("Reporting final stats to Aikido Request Processor...\n");
+    if (this->requestProcessorInstance) {
         this->ReportStats();
-
-        AIKIDO_LOG_INFO("Calling uninit for Aikido Request Processor...\n");
-        requestProcessor.requestProcessorUninitFn(this->requestProcessorInstance);
+        requestProcessor.DestroyInstance(this->threadId);
     }
-    if (requestProcessor.destroyInstanceFn && this->requestProcessorInstance != nullptr) {
-        AIKIDO_LOG_INFO("Destroying Go RequestProcessorInstance (threadId: %lu)...\n", this->threadId);
-        requestProcessor.destroyInstanceFn(this->threadId);
-        this->requestProcessorInstance = nullptr;
-    }
-    requestProcessor.Uninit();
 }
