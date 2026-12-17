@@ -16,17 +16,15 @@ import (
 	"time"
 )
 
-func storeTotalStats(server *ServerData, route string, rateLimited bool) {
+func storeTotalStats(server *ServerData, route string, hits, rateLimited uint32) {
 	excluded := server.CloudPolicy.ExcludesRequestFromCount(route)
 	server.StatsData.StatsMutex.Lock()
 	defer server.StatsData.StatsMutex.Unlock()
 
 	if !excluded {
-		server.StatsData.Requests += 1
+		server.StatsData.Requests += int(hits)
 	}
-	if rateLimited {
-		server.StatsData.RequestsRateLimited += 1
-	}
+	server.StatsData.RequestsRateLimited += int(rateLimited)
 }
 
 func storeAttackStats(server *ServerData, req *protos.AttackDetected) {
@@ -140,7 +138,10 @@ func getMergedApiSpec(currentApiSpec *protos.APISpec, newApiSpec *protos.APISpec
 	}
 }
 
-func storeRoute(server *ServerData, method string, route string, apiSpec *protos.APISpec, rateLimited bool) {
+func storeRoute(server *ServerData, stats *protos.RouteStats) {
+	method, route := stats.Method, stats.RouteParsed
+	storeTotalStats(server, route, stats.Hits, stats.RateLimited)
+
 	server.RoutesMutex.Lock()
 	defer server.RoutesMutex.Unlock()
 
@@ -155,10 +156,13 @@ func storeRoute(server *ServerData, method string, route string, apiSpec *protos
 		server.Routes[route][method] = routeData
 	}
 
-	routeData.Hits++
-	routeData.ApiSpec = getMergedApiSpec(routeData.ApiSpec, apiSpec)
-	if rateLimited {
-		routeData.RateLimitedCount += 1
+	routeData.Hits += int64(stats.Hits)
+	routeData.RateLimitedCount += int64(stats.RateLimited)
+	routeData.ApiSpec = getMergedApiSpec(routeData.ApiSpec, stats.ApiSpec)
+	// The first merge can mark new fields optional. The second identical observation
+	// settles those flags, and further copies of the same schema leave them unchanged.
+	if stats.Hits > 1 && stats.ApiSpec != nil {
+		routeData.ApiSpec = getMergedApiSpec(routeData.ApiSpec, stats.ApiSpec)
 	}
 }
 

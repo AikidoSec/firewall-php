@@ -59,11 +59,24 @@ func (s *GrpcServer) OnRequestShutdown(ctx context.Context, req *protos.RequestM
 	}
 	log.Debugf(server.Logger, "Received request metadata: %s %s %d %s %s %v", req.GetMethod(), req.GetRouteParsed(), req.GetStatusCode(), req.GetUser(), req.GetIp(), req.GetApiSpec())
 	if req.GetShouldDiscoverRoute() || req.GetRateLimited() {
-		go storeTotalStats(server, req.GetRouteParsed(), req.GetRateLimited())
-		go storeRoute(server, req.GetMethod(), req.GetRouteParsed(), req.GetApiSpec(), req.GetRateLimited())
+		stats := &protos.RouteStats{Method: req.GetMethod(), RouteParsed: req.GetRouteParsed(), ApiSpec: req.GetApiSpec(), Hits: 1}
+		if req.GetRateLimited() {
+			stats.RateLimited = 1
+		}
+		go storeRoute(server, stats)
 	}
 	go updateAttackWaveCountsAndDetect(server, req.GetIsWebScanner(), req.GetIp(), req.GetUser(), req.GetUserAgent(), req.GetMethod(), req.GetUrl())
 
+	return &protos.Empty{}, nil
+}
+
+func (s *GrpcServer) OnRequestBatch(ctx context.Context, req *protos.RequestBatch) (*protos.Empty, error) {
+	for _, stats := range req.GetRoutes() {
+		server := globals.GetServer(ServerKey{Token: stats.GetToken(), ServerPID: req.GetServerPid()})
+		if server != nil {
+			storeRoute(server, stats)
+		}
+	}
 	return &protos.Empty{}, nil
 }
 

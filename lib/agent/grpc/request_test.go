@@ -7,6 +7,7 @@ import (
 	"time"
 
 	. "main/aikido_types"
+	"main/api_discovery"
 	"main/cloud"
 	"main/ipc/protos"
 	"main/log"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestRateLimitPrefersRequestPath(t *testing.T) {
@@ -155,18 +157,37 @@ func TestStoreTotalStats(t *testing.T) {
 	t.Run("counts all requests when exclusions are unset", func(t *testing.T) {
 		server := NewServerData()
 
-		storeTotalStats(server, "/healthz", false)
+		storeTotalStats(server, "/healthz", 1, 0)
 		assert.Equal(t, 1, server.StatsData.Requests)
 		assert.Equal(t, 0, server.StatsData.RequestsRateLimited)
 
-		storeTotalStats(server, "/healthz", true)
+		storeTotalStats(server, "/healthz", 1, 1)
 		assert.Equal(t, 2, server.StatsData.Requests)
 		assert.Equal(t, 1, server.StatsData.RequestsRateLimited)
 
-		storeTotalStats(server, "/orders", true)
+		storeTotalStats(server, "/orders", 1, 1)
 		assert.Equal(t, 3, server.StatsData.Requests)
 		assert.Equal(t, 2, server.StatsData.RequestsRateLimited)
 	})
+}
+
+func TestBatchPreservesRepeatedSchemaObservations(t *testing.T) {
+	schema := func(field string) *protos.APISpec {
+		return &protos.APISpec{Query: api_discovery.GetDataSchema(map[string]any{field: 1}, 0)}
+	}
+	server := NewServerData()
+	storeRoute(server, &protos.RouteStats{Method: "GET", RouteParsed: "/", Hits: 1, ApiSpec: schema("a")})
+	storeRoute(server, &protos.RouteStats{Method: "GET", RouteParsed: "/", Hits: 4, ApiSpec: schema("b")})
+
+	expected := schema("a")
+	for range 4 {
+		expected = getMergedApiSpec(expected, schema("b"))
+	}
+	actual := server.Routes["/"]["GET"]
+	require.True(t, proto.Equal(expected, actual.ApiSpec), "want %v, got %v", expected, actual.ApiSpec)
+	require.True(t, actual.ApiSpec.Query.Properties["a"].Optional)
+	require.False(t, actual.ApiSpec.Query.Properties["b"].Optional)
+	require.EqualValues(t, 5, actual.Hits)
 }
 
 func TestStoreAttackStats(t *testing.T) {
