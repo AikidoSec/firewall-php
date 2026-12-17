@@ -1380,8 +1380,8 @@ jobs:
           cd tools
           python3 run_server_tests.py ../tests/server ../tests/testlib --server=${{ matrix.server }} --max-runs=3
 
-  test_php_apache_zts:
-    name: Apache ZTS php-8.6
+  test_php_apache_zts_event:
+    name: Apache ZTS mod_php (event MPM) php-8.6
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     needs: [build_deb]
@@ -1420,8 +1420,8 @@ jobs:
           cd tools
           python3 run_server_tests.py ../tests/server ../tests/testlib --server=apache-mod-php-event --max-runs=3
 
-  test_php_qa_action_controlling_tests_apache_mod_php:
-    name: QA apache-mod-php ${{ matrix.php_image }}
+  test_php_qa_action_controlling_tests_apache_mod_php_prefork:
+    name: QA apache-mod-php prefork ${{ matrix.php_image }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [ build_deb ]
