@@ -37,7 +37,7 @@ func TestBodyIndexMatchesParsedBody(t *testing.T) {
 				inst := LoadForUnitTests(nil)
 				ctx := GetContext(inst)
 				calls := 0
-				ctx.Callback = func(*instance.RequestProcessorInstance, int) string {
+				ctx.Callback = func(*instance.RequestProcessorInstance, int, ...int64) string {
 					calls++
 					return tc.body
 				}

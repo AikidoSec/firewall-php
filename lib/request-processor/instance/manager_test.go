@@ -23,7 +23,7 @@ func TestCallbackIsRegisteredBeforeRequestInitialization(t *testing.T) {
 		}
 		for request := 0; request < 2; request++ {
 			previousContext := processor.GetRequestContext()
-			if !context.Init(ptr, func(*instance.RequestProcessorInstance, int) string { return "" }) {
+			if !context.Init(ptr, func(*instance.RequestProcessorInstance, int, ...int64) string { return "" }) {
 				t.Fatal("request initialization failed")
 			}
 			if processor.GetRequestContext() == previousContext {

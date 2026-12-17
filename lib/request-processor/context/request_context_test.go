@@ -1,6 +1,32 @@
 package context
 
-import "testing"
+import (
+	"main/context/testdata/phpcallback"
+	"main/instance"
+	"testing"
+)
+
+func TestPHPContextCallbackByteLimit(t *testing.T) {
+	inst := instance.NewRequestProcessorInstance(1)
+	inst.SetContextCallback(phpcallback.Method())
+
+	for _, tc := range []struct {
+		name  string
+		limit []int64
+		want  string
+	}{
+		{"omitted", nil, "POST"},
+		{"zero", []int64{0}, ""},
+		{"too small", []int64{3}, ""},
+		{"exact fit", []int64{4}, "POST"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := PHPContextCallback(inst, phpcallback.MethodID, tc.limit...); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
 
 func TestSetUserReplacesAndNormalizesUser(t *testing.T) {
 	requestInstance := LoadForUnitTests(nil)
