@@ -1,12 +1,11 @@
 package main
 
 import (
-	. "main/aikido_types"
 	"main/api_discovery"
 	"main/context"
 	"main/grpc"
 	"main/instance"
-	"main/log"
+	"main/ipc/protos"
 	"main/utils"
 	webscanner "main/vulnerabilities/web-scanner"
 )
@@ -16,55 +15,48 @@ func OnPreRequest(instance *instance.RequestProcessorInstance) string {
 	return ""
 }
 
-func OnRequestShutdownReporting(params RequestShutdownParams) {
-	if params.Method == "" || params.Route == "" || params.StatusCode == 0 {
-		return
-	}
-
-	log.Info(nil, "[RSHUTDOWN] Got request metadata: ", params.Method, " ", params.Route, " ", params.StatusCode)
-
-	params.IsWebScanner = webscanner.IsWebScanner(params.Method, params.Route, params.QueryParsed)
-
-	params.ShouldDiscoverRoute = utils.ShouldDiscoverRoute(params.StatusCode, params.Route, params.Method)
-	if !params.RateLimited && !params.ShouldDiscoverRoute && !params.IsWebScanner {
-		return
-	}
-
-	log.Info(nil, "[RSHUTDOWN] Got API spec: ", params.APISpec)
-	grpc.OnRequestShutdown(params)
-}
-
 func OnPostRequest(instance *instance.RequestProcessorInstance) string {
 	server := instance.GetCurrentServer()
-	if server == nil {
+	if server == nil || context.IsIpBypassed(instance) {
+		return ""
+	}
+	defer context.Clear(instance)
+
+	method := context.GetMethod(instance)
+	route := context.GetRoute(instance)
+	status := context.GetStatusCode(instance)
+	if method == "" || route == "" || status == 0 {
 		return ""
 	}
 
-	// Only send request metadata if the IP is not bypassed
-	if !context.IsIpBypassed(instance) {
-		params := RequestShutdownParams{
-			ThreadID:       instance.GetThreadID(),
-			Token:          instance.GetCurrentToken(),
-			Method:         context.GetMethod(instance),
-			Route:          context.GetRoute(instance),
-			RouteParsed:    context.GetParsedRoute(instance),
-			StatusCode:     context.GetStatusCode(instance),
-			User:           context.GetUserId(instance),
-			UserAgent:      context.GetUserAgent(instance),
-			IP:             context.GetIp(instance),
-			Url:            context.GetUrl(instance),
-			RateLimitGroup: context.GetRateLimitGroup(instance),
-			RateLimited:    context.IsEndpointRateLimited(instance),
-			QueryParsed:    context.GetQueryParsed(instance),
-			APISpec:        api_discovery.GetApiInfo(instance, instance.GetCurrentServer()),
-		}
-
-		context.Clear(instance)
-
-		go func() {
-			OnRequestShutdownReporting(params)
-		}()
+	scanner := webscanner.IsWebScanner(method, route, context.GetQueryParsed(instance))
+	discover := utils.ShouldDiscoverRoute(status, route, method)
+	limited := context.IsEndpointRateLimited(instance)
+	if !scanner && !discover && !limited {
+		return ""
 	}
 
+	req := &protos.RequestMetadataShutdown{
+		Token:               instance.GetCurrentToken(),
+		ServerPid:           context.GetServerPID(),
+		Method:              method,
+		Route:               route,
+		RouteParsed:         context.GetParsedRoute(instance),
+		StatusCode:          int32(status),
+		RateLimited:         limited,
+		IsWebScanner:        scanner,
+		ShouldDiscoverRoute: discover,
+	}
+	if discover || limited {
+		req.ApiSpec = api_discovery.GetApiInfo(instance, server)
+	}
+	if scanner {
+		req.User = context.GetUserId(instance)
+		req.Ip = context.GetIp(instance)
+		req.UserAgent = context.GetUserAgent(instance)
+		req.Url = context.GetUrl(instance)
+	}
+
+	go grpc.OnRequestShutdown(req)
 	return ""
 }
