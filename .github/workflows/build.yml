@@ -1388,7 +1388,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The Apache images use NTS for PHP 8.4 and ZTS for PHP 8.6.
+        # Test mod_php with both NTS (PHP 8.4) and ZTS (PHP 8.6).
         php_image: ['php:8.4.28-apache-bookworm', 'php:8.6.0-apache-trixie']
     steps:
 
