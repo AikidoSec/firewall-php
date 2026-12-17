@@ -15,37 +15,34 @@ typedef void (*RequestProcessorReportStats)(void* instancePtr, GoString, GoStrin
 typedef void (*RequestProcessorUninitFn)(void* instancePtr);
 
 class RequestProcessor {
-    #ifdef ZTS
-        private:
-            std::mutex syncMutex;
-    #endif
-    
-    public:
+   private:
+    std::mutex syncMutex;
+    size_t activeInstances = 0;
     bool initFailed = false;
     void* libHandle = nullptr;
-
     CreateInstanceFn createInstanceFn = nullptr;
-    InitInstanceFn initInstanceFn = nullptr;
     DestroyInstanceFn destroyInstanceFn = nullptr;
+    RequestProcessorUninitFn requestProcessorUninitFn = nullptr;
+
+    bool Init();
+
+   public:
+    InitInstanceFn initInstanceFn = nullptr;
     RequestProcessorContextInitFn requestProcessorContextInitFn = nullptr;
     RequestProcessorConfigUpdateFn requestProcessorConfigUpdateFn = nullptr;
     RequestProcessorSetUserFn requestProcessorSetUserFn = nullptr;
     RequestProcessorOnEventFn requestProcessorOnEventFn = nullptr;
     RequestProcessorGetBlockingModeFn requestProcessorGetBlockingModeFn = nullptr;
     RequestProcessorReportStats requestProcessorReportStatsFn = nullptr;
-    RequestProcessorUninitFn requestProcessorUninitFn = nullptr;
 
-    RequestProcessor() = default;
-    ~RequestProcessor() = default;
-
-    bool Init();
-    void Uninit();
+    void* CreateInstance(uint64_t threadId);
+    void DestroyInstance(uint64_t threadId);
 };
 
 class RequestProcessorInstance {
    private:
     bool requestInitialized = false;
-    void* requestProcessorInstance = nullptr; 
+    void* requestProcessorInstance = nullptr;
     uint64_t numberOfRequests = 0;
     uint64_t threadId = 0;
 
@@ -65,8 +62,5 @@ class RequestProcessorInstance {
     void LoadConfig(const std::string& userProvidedToken = "");
     void RequestShutdown();
 
-
     ~RequestProcessorInstance();
 };
-
-extern RequestProcessor requestProcessor;
