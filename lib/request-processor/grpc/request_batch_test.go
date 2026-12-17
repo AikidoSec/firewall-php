@@ -31,30 +31,27 @@ func testBatcher(t *testing.T) (*requestBatcher, *batchAgent) {
 	return newRequestBatcher(c), agent
 }
 
-func TestRequestBatchSizeAndShutdown(t *testing.T) {
+func TestRequestBatchShutdown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b, agent := testBatcher(t)
 		req := &protos.RequestMetadataShutdown{Token: "a", Method: "GET", RouteParsed: "/pets/:number"}
-		for range requestBatchSize - 1 {
+		const hits = 1_000
+		for range hits - 1 {
 			b.add(req)
 		}
-		synctest.Wait()
-		require.Empty(t, agent.batches)
-
 		req.RateLimited = true
 		b.add(req)
 		synctest.Wait()
+		time.Sleep(4 * time.Second)
+		require.Empty(t, agent.batches)
+
+		b.close()
 		require.Len(t, agent.batches, 1)
 		batch := <-agent.batches
 		require.EqualValues(t, 42, batch.ServerPid)
 		require.Len(t, batch.Routes, 1)
-		require.EqualValues(t, requestBatchSize, batch.Routes[0].Hits)
+		require.EqualValues(t, hits, batch.Routes[0].Hits)
 		require.EqualValues(t, 1, batch.Routes[0].RateLimited)
-
-		b.add(req)
-		b.close()
-		require.Len(t, agent.batches, 1)
-		require.EqualValues(t, 1, (<-agent.batches).Routes[0].Hits)
 	})
 }
 
@@ -123,16 +120,20 @@ func (a *stalledBatchAgent) OnRequestBatch(ctx context.Context, _ *protos.Reques
 	return nil, ctx.Err()
 }
 
+func largeSchemaRequest() *protos.RequestMetadataShutdown {
+	spec := &protos.APISpec{Auth: []*protos.APIAuthType{{Name: strings.Repeat("a", requestBatchBytes)}}}
+	return &protos.RequestMetadataShutdown{Token: "a", Method: "GET", RouteParsed: "/", ApiSpec: spec}
+}
+
 func TestRequestBatchStalledAgent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		b := newRequestBatcher(&configClient{agent: &stalledBatchAgent{}, ctx: ctx})
+		req := largeSchemaRequest()
 		start := time.Now()
-		for range 5 {
-			for range requestBatchSize {
-				b.add(&protos.RequestMetadataShutdown{Token: "a", Method: "GET", RouteParsed: "/"})
-			}
+		for range cap(b.ready) + 2 {
+			b.add(req)
 			synctest.Wait()
 		}
 		require.Equal(t, start, time.Now())
@@ -148,8 +149,7 @@ func TestRequestBatchLargeSchema(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b, agent := testBatcher(t)
 		defer b.close()
-		spec := &protos.APISpec{Auth: []*protos.APIAuthType{{Name: strings.Repeat("a", requestBatchBytes)}}}
-		b.add(&protos.RequestMetadataShutdown{Token: "a", Method: "GET", RouteParsed: "/", ApiSpec: spec})
+		b.add(largeSchemaRequest())
 		synctest.Wait()
 		require.Len(t, agent.batches, 1)
 	})

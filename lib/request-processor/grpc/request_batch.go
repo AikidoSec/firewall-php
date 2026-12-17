@@ -11,8 +11,7 @@ import (
 )
 
 const (
-	requestBatchSize     = 100
-	requestBatchInterval = time.Second
+	requestBatchInterval = 5 * time.Second
 	requestBatchBytes    = 1 << 20
 )
 
@@ -21,13 +20,13 @@ type routeKey struct {
 }
 
 type requestBatcher struct {
-	mu           sync.Mutex
-	lastByRoute  map[routeKey]*protos.RouteStats
-	pending      []*protos.RouteStats
-	count, bytes int
-	ready        chan []*protos.RouteStats
-	done         chan struct{}
-	closed       bool
+	mu          sync.Mutex
+	lastByRoute map[routeKey]*protos.RouteStats
+	pending     []*protos.RouteStats
+	bytes       int
+	ready       chan []*protos.RouteStats
+	done        chan struct{}
+	closed      bool
 }
 
 func newRequestBatcher(c *configClient) *requestBatcher {
@@ -66,8 +65,7 @@ func (b *requestBatcher) add(req *protos.RequestMetadataShutdown) {
 	if req.RateLimited {
 		stats.RateLimited++
 	}
-	b.count++
-	if b.count >= requestBatchSize || b.bytes >= requestBatchBytes {
+	if b.bytes >= requestBatchBytes {
 		b.flushLocked()
 	}
 }
@@ -80,11 +78,11 @@ func (b *requestBatcher) flushLocked() {
 	case b.ready <- b.pending:
 	default:
 		// A stalled agent must not block PHP or grow the worker's memory without bound.
-		log.Warnf(nil, "Request reporting queue full, dropping %d requests", b.count)
+		log.Warn(nil, "Request reporting queue full, dropping batch")
 	}
 	clear(b.lastByRoute)
 	b.pending = nil
-	b.count, b.bytes = 0, 0
+	b.bytes = 0
 }
 
 func (b *requestBatcher) sendBatches(c *configClient) {
