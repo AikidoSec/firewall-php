@@ -1,7 +1,7 @@
 package constants
 
 const (
-	Version                             = "1.6.0"
+	Version                             = "1.6.1"
 	RunPath                             = "/run/aikido-" + Version
 	SocketPath                          = RunPath + "/aikido-agent.sock"
 	ConfigUpdatedAtMethod               = "GET"
