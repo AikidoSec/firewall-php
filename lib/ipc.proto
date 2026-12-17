@@ -9,6 +9,7 @@ service Aikido {
   rpc OnDomain (Domain) returns (Empty);
   rpc GetRateLimitingStatus (RateLimitingInfo) returns (RateLimitingStatus);
   rpc OnRequestShutdown (RequestMetadataShutdown) returns (Empty);
+  rpc OnRequestBatch (RequestBatch) returns (Empty);
   rpc SubscribeWorkerConfig(Config) returns (stream WorkerConfigUpdate);
   rpc ServeSidequest(stream SidequestRequest) returns (stream SidequestReply);
   rpc OnUser(User) returns (Empty);
@@ -83,6 +84,20 @@ message RequestMetadataShutdown {
   bool rateLimited = 13;
   bool isWebScanner = 14;
   bool shouldDiscoverRoute = 15;
+}
+
+message RequestBatch {
+  int32 server_pid = 1;
+  repeated RouteStats routes = 2;
+}
+
+message RouteStats {
+  string token = 1;
+  string method = 2;
+  string routeParsed = 3;
+  uint32 hits = 4;
+  uint32 rateLimited = 5;
+  APISpec apiSpec = 6;
 }
 
 message MiddlewareInstalledInfo {

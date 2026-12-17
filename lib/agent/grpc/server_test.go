@@ -75,10 +75,10 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 	require.NotNil(t, a.RateLimitingMap[route])
 	require.NotNil(t, b.RateLimitingMap[route])
 	require.NotSame(t, a.RateLimitingMap[route], b.RateLimitingMap[route])
-	storeTotalStats(b, "/api/healthz", false)
+	storeTotalStats(b, "/api/healthz", 1, 0)
 	require.Zero(t, cloud.GetStatsAndClear(b).Requests.Total)
 	require.True(t, cloud.StoreCloudConfig(a, []byte(`{"configUpdatedAt":2}`)))
-	storeTotalStats(b, "/api/healthz", false)
+	storeTotalStats(b, "/api/healthz", 1, 0)
 	require.Equal(t, 1, cloud.GetStatsAndClear(b).Requests.Total)
 	configB, _ = subscribedConfig(b)
 	require.Equal(t, "bot-2", configB.GetBlockedUserAgents())
@@ -141,6 +141,40 @@ func TestRequestCountExclusionsInHeartbeat(t *testing.T) {
 		report("/api/healthz", "/api/healthz", false)
 		require.Equal(t, tc.total, cloud.GetStatsAndClear(server).Requests.Total, tc.config)
 	}
+}
+
+func TestRequestBatchInHeartbeat(t *testing.T) {
+	register := func(token string) *ServerData {
+		key := ServerKey{Token: token, ServerPID: 42}
+		t.Cleanup(func() { globals.DeleteServer(key) })
+		return globals.CreateServer(key)
+	}
+	first, second := register("first"), register("second")
+	first.CloudPolicy.CloudConfig.RequestCountExclusions.Exact = []string{"/healthz"}
+	query := func(kind string) *protos.APISpec {
+		return &protos.APISpec{Query: &protos.DataSchema{Type: []string{kind}}}
+	}
+	_, err := (&GrpcServer{}).OnRequestBatch(t.Context(), &protos.RequestBatch{
+		ServerPid: 42,
+		Routes: []*protos.RouteStats{
+			{Token: "first", Method: "GET", RouteParsed: "/pets/:number", Hits: 12, RateLimited: 2, ApiSpec: query("string")},
+			{Token: "first", Method: "GET", RouteParsed: "/healthz", Hits: 7, RateLimited: 3},
+			{Token: "expired", Method: "GET", RouteParsed: "/healthz", Hits: 9},
+			{Token: "second", Method: "GET", RouteParsed: "/healthz", Hits: 4},
+			{Token: "first", Method: "GET", RouteParsed: "/pets/:number", Hits: 6, ApiSpec: query("number")},
+		},
+	})
+	require.NoError(t, err)
+	stats := cloud.GetStatsAndClear(first).Requests
+	require.Equal(t, 18, stats.Total)
+	require.Equal(t, 5, stats.RateLimited)
+	require.EqualValues(t, 7, first.Routes["/healthz"]["GET"].Hits)
+	pets := first.Routes["/pets/:number"]["GET"]
+	require.EqualValues(t, 18, pets.Hits)
+	require.EqualValues(t, 2, pets.RateLimitedCount)
+	require.ElementsMatch(t, []string{"string", "number"}, pets.ApiSpec.Query.Type)
+	require.Equal(t, 4, cloud.GetStatsAndClear(second).Requests.Total)
+	require.Len(t, cloud.GetRoutesAndClear(second), 1)
 }
 
 func TestSubscribedConfigDuringListDownload(t *testing.T) {

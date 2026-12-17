@@ -18,12 +18,13 @@ import (
 )
 
 type configClient struct {
-	agent  protos.AikidoClient
-	env    EnvironmentConfigData
-	ctx    context.Context
-	cancel context.CancelFunc
-	conn   *grpc.ClientConn
-	sites  sync.Map
+	agent    protos.AikidoClient
+	env      EnvironmentConfigData
+	ctx      context.Context
+	cancel   context.CancelFunc
+	conn     *grpc.ClientConn
+	sites    sync.Map
+	requests *requestBatcher
 }
 
 const configReconnectDelay = time.Second

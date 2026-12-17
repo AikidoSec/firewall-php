@@ -44,6 +44,7 @@ func Init() {
 	client = protos.NewAikidoClient(conn)
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &configClient{agent: client, env: globals.EnvironmentConfig, ctx: ctx, cancel: cancel, conn: conn}
+	c.requests = newRequestBatcher(c)
 	activeConfig.Store(c)
 	for _, server := range globals.GetServers() {
 		go c.syncSite(server)
@@ -53,6 +54,7 @@ func Init() {
 
 func Uninit() {
 	if c := activeConfig.Swap(nil); c != nil {
+		c.requests.close()
 		c.cancel()
 		c.conn.Close()
 	}

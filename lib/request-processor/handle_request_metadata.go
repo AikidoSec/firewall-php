@@ -55,8 +55,9 @@ func OnPostRequest(instance *instance.RequestProcessorInstance) string {
 		req.Ip = context.GetIp(instance)
 		req.UserAgent = context.GetUserAgent(instance)
 		req.Url = context.GetUrl(instance)
+		go grpc.OnRequestShutdown(req)
+	} else {
+		grpc.RecordRoute(req)
 	}
-
-	go grpc.OnRequestShutdown(req)
 	return ""
 }
