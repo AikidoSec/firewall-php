@@ -36,7 +36,7 @@ func newRequestBatcher(c *configClient) *requestBatcher {
 		ready:       make(chan []*protos.RouteStats, 2),
 		done:        make(chan struct{}),
 	}
-	go b.run(c)
+	go b.sendBatches(c)
 	return b
 }
 
@@ -87,7 +87,7 @@ func (b *requestBatcher) flushLocked() {
 	b.count, b.bytes = 0, 0
 }
 
-func (b *requestBatcher) run(c *configClient) {
+func (b *requestBatcher) sendBatches(c *configClient) {
 	defer close(b.done)
 	ticker := time.NewTicker(requestBatchInterval)
 	defer ticker.Stop()
