@@ -1,5 +1,5 @@
 Name:           aikido-php-firewall
-Version:        1.6.0
+Version:        1.6.1
 Release:        1
 Summary:        Aikido PHP Extension
 License:        GPL
