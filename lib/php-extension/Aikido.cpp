@@ -200,7 +200,6 @@ PHP_GINIT_FUNCTION(aikido) {
     new (&aikido_globals->eventCacheStack) EventCacheStack();
     new (&aikido_globals->eventCache) EventCache();
     new (&aikido_globals->phpLifecycle) PhpLifecycle();
-    new (&aikido_globals->stats) std::unordered_map<std::string, SinkStats>();
     new (&aikido_globals->dotEnvCache) std::unordered_map<std::string, std::unordered_map<std::string, std::string>>();
     new (&aikido_globals->symfonyHttpFoundationCache) std::unordered_map<std::string, bool>();
 #endif
@@ -213,7 +212,6 @@ PHP_GSHUTDOWN_FUNCTION(aikido) {
     aikido_globals->phpLifecycle.~PhpLifecycle();
     aikido_globals->action.~Action();
     aikido_globals->requestProcessorInstance.~RequestProcessorInstance();
-    aikido_globals->stats.~unordered_map();
     aikido_globals->server.~Server();
     aikido_globals->logger.~Log();
     aikido_globals->agent.~Agent();

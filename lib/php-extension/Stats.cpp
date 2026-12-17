@@ -1,7 +1,7 @@
 #include "Includes.h"
 
 inline void AddToStats(const std::string& key, const std::string& kind, uint64_t duration) {
-    SinkStats& sinkStats = AIKIDO_GLOBAL(stats)[key];
+    SinkStats& sinkStats = AIKIDO_GLOBAL(requestProcessorInstance).Stats()[key];
     sinkStats.kind = kind;
     sinkStats.timings.push_back(duration);
 }
