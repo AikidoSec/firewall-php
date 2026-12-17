@@ -8,7 +8,7 @@ ACTION_STATUS aikido_process_event(EVENT_ID& eventId, std::string& sink) {
 
     auto& requestProcessorInstance = AIKIDO_GLOBAL(requestProcessorInstance);
     auto& action = AIKIDO_GLOBAL(action);
-    auto& statsMap = AIKIDO_GLOBAL(stats);
+    auto& statsMap = requestProcessorInstance.Stats();
 
     std::string outputEvent;
     requestProcessorInstance.SendEvent(eventId, outputEvent);

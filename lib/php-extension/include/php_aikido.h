@@ -85,7 +85,6 @@ EventCache eventCache;
 Agent agent;
 Log logger;
 Server server;
-std::unordered_map<std::string, SinkStats> stats;
 RequestProcessorInstance requestProcessorInstance;
 Action action;
 PhpLifecycle phpLifecycle;

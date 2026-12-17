@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Stats.h"
+
 typedef void* (*CreateInstanceFn)(uint64_t threadId, ContextCallback);
 typedef GoUint8 (*InitInstanceFn)(void* instancePtr, GoString initJson);
 typedef void (*DestroyInstanceFn)(uint64_t threadId);
@@ -41,6 +43,7 @@ class RequestProcessor {
 
 class RequestProcessorInstance {
    private:
+    std::unordered_map<std::string, SinkStats> stats;
     bool requestInitialized = false;
     void* requestProcessorInstance = nullptr;
     uint64_t numberOfRequests = 0;
@@ -52,6 +55,7 @@ class RequestProcessorInstance {
 
    public:
     RequestProcessorInstance() = default;
+    std::unordered_map<std::string, SinkStats>& Stats() { return stats; }
 
     bool RequestInit();
     bool IsRequestInitialized() const { return requestInitialized; }

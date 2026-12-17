@@ -122,7 +122,6 @@ void RequestProcessor::DestroyInstance(uint64_t threadId) {
     this->requestProcessorUninitFn(nullptr);
     dlclose(this->libHandle);
     this->libHandle = nullptr;
-    AIKIDO_LOG_INFO("Aikido Request Processor unloaded!\n");
 }
 
 bool RequestProcessorInstance::ContextInit() {
@@ -204,13 +203,10 @@ bool RequestProcessorInstance::ReportStats() {
     if (requestProcessor.requestProcessorReportStatsFn == nullptr) {
         return false;
     }
-    AIKIDO_LOG_INFO("Reporting stats to Aikido Request Processor...\n");
-
-    auto& statsMap = AIKIDO_GLOBAL(stats);
+    auto& statsMap = this->stats;
     for (std::unordered_map<std::string, SinkStats>::const_iterator it = statsMap.begin(); it != statsMap.end(); ++it) {
         const std::string& sink = it->first;
         const SinkStats& sinkStats = it->second;
-        AIKIDO_LOG_INFO("Reporting stats for sink \"%s\" to Aikido Request Processor...\n", sink.c_str());
         requestProcessor.requestProcessorReportStatsFn(
             this->requestProcessorInstance,
             GoCreateString(sink),
@@ -252,8 +248,8 @@ bool RequestProcessorInstance::RequestInit() {
     AIKIDO_LOG_DEBUG("RINIT started!\n");
 
     if (AIKIDO_GLOBAL(disable) == true) {
-        if (!AIKIDO_GLOBAL(stats).empty()) {
-            AIKIDO_GLOBAL(stats).clear();
+        if (!this->stats.empty()) {
+            this->stats.clear();
         }
         AIKIDO_LOG_INFO("Request Processor initialization skipped because AIKIDO_DISABLE is set to 1!\n");
         return true;
@@ -303,6 +299,7 @@ void RequestProcessorInstance::RequestShutdown() {
 }
 
 RequestProcessorInstance::~RequestProcessorInstance() {
+    // PHP_GSHUTDOWN may run without usable ZTS globals. Keep this path free of AIKIDO_GLOBAL and PHP API calls.
     if (this->requestProcessorInstance) {
         this->ReportStats();
         requestProcessor.DestroyInstance(this->threadId);
