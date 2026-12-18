@@ -194,6 +194,9 @@ CallbackResult GoContextCallback(int callbackId) {
         AIKIDO_LOG_WARN("Failed to allocate callback result in GoContextCallback\n");
         return {};
     }
-    return CallbackResult{value->data(), static_cast<int>(len), value,
-                          [](void* owner) { delete static_cast<std::string*>(owner); }};
+
+    auto releaseString = [](void* owner) {
+        delete static_cast<std::string*>(owner);
+    };
+    return CallbackResult{value->data(), static_cast<int>(len), value, releaseString};
 }

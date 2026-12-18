@@ -85,5 +85,7 @@ static CallbackResult call(ContextCallback callback, int callback_id) {
 }
 
 static void releaseCallbackResult(CallbackResult result) {
-    result.release(result.owner);
+    if (result.release) {
+        result.release(result.owner);
+    }
 }
