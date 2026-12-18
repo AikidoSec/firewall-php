@@ -13,6 +13,7 @@ import (
 	"main/utils"
 	zen_internals "main/vulnerabilities/zen-internals"
 	"strings"
+	"unicode/utf8"
 	"unsafe"
 )
 
@@ -111,9 +112,11 @@ func GoContextCallback(instance *instance.RequestProcessorInstance, contextId in
 		This buffer needs to be freed by the RequestProcessor (Go) once it has finished copying the data.
 	*/
 	C.free(unsafe.Pointer(result.data))
-	// Remove invalid UTF8 characters (normalize)
-	goContextData = strings.ToValidUTF8(goContextData, "")
-	return goContextData
+
+	if utf8.ValidString(goContextData) {
+		return goContextData
+	}
+	return strings.ToValidUTF8(goContextData, "")
 }
 
 //export RequestProcessorContextInit
