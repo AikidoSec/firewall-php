@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"strings"
 )
 
@@ -17,16 +18,19 @@ func removePadding(s string) string {
 }
 
 func tryDecodeAsJWT(jwt string) JWTDecodeResult {
-	if !strings.Contains(jwt, ".") {
+	_, rest, found := strings.Cut(jwt, ".")
+	if !found {
 		return JWTDecodeResult{JWT: false}
 	}
-	parts := strings.Split(jwt, ".")
-	if len(parts) != 3 {
+	encoded, signature, found := strings.Cut(rest, ".")
+	if !found || strings.Contains(signature, ".") {
 		return JWTDecodeResult{JWT: false}
 	}
 
-	payload, err := base64.RawURLEncoding.DecodeString(removePadding(parts[1]))
-	if err != nil || !json.Valid(payload) {
+	payload, err := base64.RawURLEncoding.DecodeString(removePadding(encoded))
+	// Kind quickly rejects payloads that cannot be JSON.
+	// json.Valid avoids expensive decoding of malformed JSON.
+	if err != nil || jsontext.Value(payload).Kind() == jsontext.KindInvalid || !json.Valid(payload) {
 		return JWTDecodeResult{JWT: false}
 	}
 
