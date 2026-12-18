@@ -8,6 +8,10 @@ import (
 // TrimInvisible trims leading/trailing whitespace, control, etc.
 // It's similar to PHP Illuminate\Support\Str::trim
 func TrimInvisible(s string) string {
+	// Skip trimming if both ends are already printable ASCII characters other than space
+	if len(s) > 0 && s[0] > ' ' && s[0] < 0x7f && s[len(s)-1] > ' ' && s[len(s)-1] < 0x7f {
+		return s
+	}
 	return strings.TrimFunc(s, isTrimRune)
 }
 
