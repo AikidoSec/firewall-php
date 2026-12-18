@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -63,6 +64,17 @@ func TestTryDecodeAsJWT(t *testing.T) {
 		result := tryDecodeAsJWT(input)
 		if !jsonEqual(result, expected) {
 			t.Errorf("got %v, want %v", result, expected)
+		}
+	})
+
+	t.Run("it decodes JWT payloads with leading whitespace", func(t *testing.T) {
+		expected := JWTDecodeResult{JWT: true, Object: map[string]interface{}{"sub": "123"}}
+		for _, whitespace := range []string{" ", "\t", "\r", "\n", " \t\r\n"} {
+			payload := base64.RawURLEncoding.EncodeToString([]byte(whitespace + `{"sub":"123"}`))
+			result := tryDecodeAsJWT("header." + payload + ".sig")
+			if !jsonEqual(result, expected) {
+				t.Errorf("got %v, want %v for leading whitespace %q", result, expected, whitespace)
+			}
 		}
 	})
 
