@@ -8,6 +8,10 @@ func TestTrimInvisible(t *testing.T) {
 		expected string
 	}{
 		{"", ""},
+		{" !", "!"},
+		{"! ", "!"},
+		{"\x7f~", "~"},
+		{"~\x7f", "~"},
 		{"    ls -la			\t", "ls -la"},
 		{"ls -la\u0000", "ls -la"},
 		{"\u0000ls -la", "ls -la"},
