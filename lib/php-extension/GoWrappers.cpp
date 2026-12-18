@@ -1,5 +1,8 @@
 #include "Includes.h"
 
+#include <new>
+#include <utility>
+
 GoString GoCreateString(const std::string& s) {
     return GoString{ s.c_str(), static_cast<ptrdiff_t>(s.size()) };
 }
@@ -170,7 +173,7 @@ CallbackResult GoContextCallback(int callbackId) {
 
     if (!ret.length()) {
         AIKIDO_LOG_DEBUG("Callback %s -> NULL\n", ctx.c_str());
-        return CallbackResult{nullptr, 0};
+        return {};
     }
 
     if (callbackId == CUSTOM_EVENT_NAME || callbackId == CONTEXT_SIDEQUEST_BODY) {
@@ -184,13 +187,13 @@ CallbackResult GoContextCallback(int callbackId) {
     size_t len = ret.length();
     if (len > INT_MAX) {
         AIKIDO_LOG_WARN("Callback %s result too large (%zu bytes, max %d)\n", ctx.c_str(), len, INT_MAX);
-        return CallbackResult{nullptr, 0};
+        return {};
     }
-    char *buf = static_cast<char *>(malloc(len));
-    if (!buf) {
-        AIKIDO_LOG_WARN("Failed to allocate %zu bytes in GoContextCallback\n", len);
-        return CallbackResult{nullptr, 0};
+    auto* value = new (std::nothrow) std::string(std::move(ret));
+    if (!value) {
+        AIKIDO_LOG_WARN("Failed to allocate callback result in GoContextCallback\n");
+        return {};
     }
-    memcpy(buf, ret.data(), len);
-    return CallbackResult{buf, static_cast<int>(len)};
+    return CallbackResult{value->data(), static_cast<int>(len), value,
+                          [](void* owner) { delete static_cast<std::string*>(owner); }};
 }

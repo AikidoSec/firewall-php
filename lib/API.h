@@ -70,13 +70,20 @@ enum CALLBACK_ID {
     MAX_CALLBACK_ID
 };
 
+// Go must release the owner after copying data, which can point inside the C++ string.
 typedef struct {
-    char *data;
-    int   len;
+    const char *data;
+    int len;
+    void *owner;
+    void (*release)(void *);
 } CallbackResult;
 
 typedef CallbackResult (*ContextCallback)(int);
 
 static CallbackResult call(ContextCallback callback, int callback_id) {
     return callback(callback_id);
+}
+
+static void releaseCallbackResult(CallbackResult result) {
+    result.release(result.owner);
 }
