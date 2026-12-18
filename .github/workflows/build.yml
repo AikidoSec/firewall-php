@@ -1380,8 +1380,48 @@ jobs:
           cd tools
           python3 run_server_tests.py ../tests/server ../tests/testlib --server=${{ matrix.server }} --max-runs=3
 
-  test_php_qa_action_controlling_tests_apache_mod_php:
-    name: QA apache-mod-php ${{ matrix.php_image }}
+  test_php_apache_zts_event:
+    name: Apache zts php-8.6 apache-mod-php-event x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: [build_deb]
+    container:
+      image: php:8.6.0-apache-trixie
+      options: --privileged
+    steps:
+      - name: Install test dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git python3 python3-flask python3-requests python3-psutil mariadb-server postgresql libpq-dev
+          docker-php-ext-install -j"$(nproc)" mysqli pgsql pdo_pgsql
+
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Download package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: aikido-php-firewall.x86_64.deb
+          path: package-input
+
+      - name: Run Apache ZTS server tests
+        run: |
+          service mariadb start
+          mysql -u root -e "CREATE DATABASE IF NOT EXISTS db; ALTER USER 'root'@'localhost' IDENTIFIED BY 'pwd'; FLUSH PRIVILEGES;"
+          mysql -h 127.0.0.1 -u root -ppwd -e "SELECT 1"
+          service postgresql start
+          su postgres -c "psql -c \"ALTER USER postgres PASSWORD 'postgres';\""
+          su postgres -c "createdb zen_test"
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d zen_test -c "SELECT 1"
+          dpkg -i -E package-input/aikido-php-firewall.x86_64.deb
+          . /etc/apache2/envvars
+          cd tools
+          python3 run_server_tests.py ../tests/server ../tests/testlib --server=apache-mod-php-event --max-runs=3
+
+  test_php_qa_action_controlling_tests_apache_mod_php_prefork:
+    name: QA apache-mod-php prefork ${{ matrix.php_image }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [ build_deb ]

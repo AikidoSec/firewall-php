@@ -266,7 +266,7 @@ def add_user_group_access(full_path, user, group):
         print(f"Failed to modify permissions: {e}")
 
 
-def apache_mod_php_init(tests_dir):
+def apache_mod_php_init(tests_dir, mpm="prefork"):
     select_apache_user()
 
     subprocess.run(['pkill', apache_binary])
@@ -280,12 +280,27 @@ def apache_mod_php_init(tests_dir):
     toggle_config_line(apache_conf_proxy_h2_module_file, "LoadModule proxy_http2_module", "#")
 
     toggle_config_line(apache_conf_mpm_worker_file, "LoadModule mpm_worker_module", "#")
-    toggle_config_line(apache_conf_mpm_event_file, "LoadModule mpm_event_module", "#")
-    toggle_config_line(apache_conf_mpm_prefork_file, "LoadModule mpm_prefork_module", "#", enable=True)
+    toggle_config_line(apache_conf_mpm_event_file, "LoadModule mpm_event_module", "#", enable=mpm == "event")
+    toggle_config_line(apache_conf_mpm_prefork_file, "LoadModule mpm_prefork_module", "#", enable=mpm == "prefork")
 
     global prev_owning_user, prev_owning_group
     prev_owning_user, prev_owning_group = get_user_and_group(tests_dir)
     print(f"Got previous owning user:group -> {prev_owning_user}:{prev_owning_group}")
+
+
+def apache_mod_php_event_init(tests_dir):
+    if apache_binary != "apache2":
+        raise RuntimeError("Apache event test requires Debian Apache")
+
+    apache_mod_php_init(tests_dir, mpm="event")
+    subprocess.run(['a2dismod', '-f', 'mpm_prefork'], check=True)
+    subprocess.run(['a2enmod', 'mpm_event', 'rewrite'], check=True)
+
+    # The official PHP Apache image sends error.log to stderr. Keep a file so
+    # the test can check Apache's child-exit diagnostics after graceful restart.
+    if os.path.islink(apache_error_log):
+        os.unlink(apache_error_log)
+        open(apache_error_log, 'w').close()
 
 
 def apache_mod_php_process_test(test_data):

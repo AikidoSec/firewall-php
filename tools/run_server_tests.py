@@ -9,7 +9,7 @@ import argparse
 import socket
 import urllib.request
 from server_tests.php_built_in.main import php_built_in_start_server
-from server_tests.apache.main import apache_mod_php_init, apache_mod_php_process_test, apache_mod_php_pre_tests, apache_mod_php_start_server, apache_mod_php_uninit
+from server_tests.apache.main import apache_mod_php_init, apache_mod_php_event_init, apache_mod_php_process_test, apache_mod_php_pre_tests, apache_mod_php_start_server, apache_mod_php_uninit
 from server_tests.nginx.main import nginx_php_fpm_init, nginx_php_fpm_process_test, nginx_php_fpm_pre_tests, nginx_php_fpm_start_server, nginx_php_fpm_uninit
 from server_tests.frankenphp_classic.main import frankenphp_classic_init, frankenphp_classic_process_test, frankenphp_classic_pre_tests, frankenphp_classic_start_server, frankenphp_classic_uninit
 from server_tests.frankenphp_worker.main import frankenphp_worker_init, frankenphp_worker_process_test, frankenphp_worker_pre_tests, frankenphp_worker_start_server, frankenphp_worker_uninit
@@ -30,6 +30,13 @@ servers = {
     ),
     "apache-mod-php": (
         apache_mod_php_init,
+        apache_mod_php_process_test,
+        apache_mod_php_pre_tests,
+        apache_mod_php_start_server,
+        apache_mod_php_uninit
+    ),
+    "apache-mod-php-event": (
+        apache_mod_php_event_init,
         apache_mod_php_process_test,
         apache_mod_php_pre_tests,
         apache_mod_php_start_server,
@@ -286,7 +293,7 @@ if __name__ == "__main__":
     parser.add_argument("--benchmark", action="store_true", help="Enable benchmarking.")
     parser.add_argument("--valgrind", action="store_true", help="Enable valgrind.")
     parser.add_argument("--debug", action="store_true", help="Enable debugging logs.")
-    parser.add_argument("--server", type=str, choices=["php-built-in", "apache-mod-php", "nginx-php-fpm", "frankenphp-classic", "frankenphp-worker"], default="php-built-in", help="Select the type of server testing.")
+    parser.add_argument("--server", type=str, choices=["php-built-in", "apache-mod-php", "apache-mod-php-event", "nginx-php-fpm", "frankenphp-classic", "frankenphp-worker"], default="php-built-in", help="Select the type of server testing.")
     parser.add_argument("--max-tests", type=int, default=0, help="Maximum number of tests to execute.")
     parser.add_argument("--max-runs", type=int, default=1, help="Maximum number of test runs.")
 
