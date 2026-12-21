@@ -24,7 +24,7 @@ func ParseAnthropic(body []byte, usage *protos.AIUsage) bool {
 	input, output := response.inputOutputTokens()
 	// Anthropic's input_tokens excludes cache reads and writes.
 	usage.Model = response.Model
-	usage.Input = sumTokens(input, rawUsage.CacheRead, rawUsage.CacheWrite)
+	usage.Input = input + rawUsage.CacheRead + rawUsage.CacheWrite
 	usage.Output = output
 	usage.CacheRead = rawUsage.CacheRead
 	usage.CacheWrite = rawUsage.CacheWrite

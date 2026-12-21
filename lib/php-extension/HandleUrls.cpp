@@ -43,7 +43,7 @@ AIKIDO_HANDLER_FUNCTION(handle_pre_curl_exec) {
 }
 
 static void CaptureCurlResponse(zval* handle, const std::string& url, const std::string& status, zval* result) {
-    if (!AIKIDO_GLOBAL(ai_network_capture) || EG(exception)) return;
+    if (EG(exception)) return;
     if (Z_TYPE_P(result) != IS_STRING) return;
     if (status.size() != 3 || status[0] != '2') return;
 
