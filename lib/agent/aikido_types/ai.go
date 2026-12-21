@@ -26,9 +26,6 @@ func (server *ServerData) StoreAIUsage(call *protos.AIUsage) {
 	if call == nil || call.Provider == "" || call.Model == "" {
 		return
 	}
-	if call.Input < 0 || call.Output < 0 || call.CacheRead < 0 || call.CacheWrite < 0 {
-		return
-	}
 	server.AIMutex.Lock()
 	defer server.AIMutex.Unlock()
 	if server.AI == nil {
@@ -39,17 +36,22 @@ func (server *ServerData) StoreAIUsage(call *protos.AIUsage) {
 	if !found && len(server.AI) >= MaxNumberOfStoredAIStats {
 		return
 	}
-	remaining := math.MaxInt64 - stats.Tokens.Total
-	if stats.Calls == math.MaxInt64 || call.Input > remaining || call.Output > remaining-call.Input ||
-		call.CacheRead > math.MaxInt64-stats.Tokens.CacheRead || call.CacheWrite > math.MaxInt64-stats.Tokens.CacheWrite {
-		return
-	}
 	stats.Provider, stats.Model = call.Provider, call.Model
-	stats.Calls++
-	stats.Tokens.Input += call.Input
-	stats.Tokens.Output += call.Output
-	stats.Tokens.Total += call.Input + call.Output
-	stats.Tokens.CacheRead += call.CacheRead
-	stats.Tokens.CacheWrite += call.CacheWrite
+	stats.Calls += safeIncrement(stats.Calls, 1)
+	tokens := &stats.Tokens
+	input := safeIncrement(tokens.Total, call.Input)
+	output := safeIncrement(tokens.Total+input, call.Output)
+	tokens.Input += input
+	tokens.Output += output
+	tokens.Total += input + output
+	tokens.CacheRead += safeIncrement(tokens.CacheRead, call.CacheRead)
+	tokens.CacheWrite += safeIncrement(tokens.CacheWrite, call.CacheWrite)
 	server.AI[key] = stats
+}
+
+func safeIncrement(current, count int64) int64 {
+	if count < 0 || count > math.MaxInt64-current {
+		return 0
+	}
+	return count
 }

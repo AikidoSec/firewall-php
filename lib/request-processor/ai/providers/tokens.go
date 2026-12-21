@@ -1,14 +1,25 @@
 package providers
 
-import "math"
+import (
+	"encoding/json"
+	jsonv2 "encoding/json/v2"
+	"math"
+	"strconv"
+)
 
-func sumTokens(counts ...int64) int64 {
-	var total int64
-	for _, count := range counts {
-		if count < 0 || count > math.MaxInt64-total {
-			return -1
-		}
-		total += count
+const maxSafeInteger = 1<<53 - 1
+
+var tokenCounts = jsonv2.WithUnmarshalers(jsonv2.UnmarshalFunc(unmarshalTokenCount))
+
+func unmarshalResponse(body []byte, response any) error {
+	return jsonv2.Unmarshal(body, response, json.DefaultOptionsV1(), tokenCounts)
+}
+
+func unmarshalTokenCount(data []byte, count *int64) error {
+	n, err := strconv.ParseFloat(string(data), 64)
+	if err != nil || n < 0 || n > maxSafeInteger || n != math.Trunc(n) {
+		n = 0
 	}
-	return total
+	*count = int64(n)
+	return nil
 }

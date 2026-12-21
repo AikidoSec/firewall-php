@@ -1,9 +1,6 @@
 package providers
 
-import (
-	"encoding/json"
-	"main/ipc/protos"
-)
+import "main/ipc/protos"
 
 type anthropicResponse struct {
 	Model string `json:"model"`
@@ -24,7 +21,7 @@ func ParseAnthropic(body []byte, usage *protos.AIUsage) bool {
 	input, output := response.inputOutputTokens()
 	// Anthropic's input_tokens excludes cache reads and writes.
 	usage.Model = response.Model
-	usage.Input = sumTokens(input, rawUsage.CacheRead, rawUsage.CacheWrite)
+	usage.Input = input + rawUsage.CacheRead + rawUsage.CacheWrite
 	usage.Output = output
 	usage.CacheRead = rawUsage.CacheRead
 	usage.CacheWrite = rawUsage.CacheWrite
@@ -33,7 +30,7 @@ func ParseAnthropic(body []byte, usage *protos.AIUsage) bool {
 
 func decodeAnthropic(body []byte) *anthropicResponse {
 	var response *anthropicResponse
-	if json.Unmarshal(body, &response) != nil || response == nil || response.Usage == nil {
+	if unmarshalResponse(body, &response) != nil || response == nil || response.Usage == nil {
 		return nil
 	}
 	return response

@@ -1,9 +1,6 @@
 package providers
 
-import (
-	"encoding/json"
-	"main/ipc/protos"
-)
+import "main/ipc/protos"
 
 type geminiResponse struct {
 	Model string `json:"modelVersion"`
@@ -30,22 +27,22 @@ type geminiInteractionResponse struct {
 
 func ParseGemini(body []byte, usage *protos.AIUsage) bool {
 	var response *geminiResponse
-	if json.Unmarshal(body, &response) != nil || response == nil || response.Usage == nil {
+	if unmarshalResponse(body, &response) != nil || response == nil || response.Usage == nil {
 		return false
 	}
 	rawUsage := response.Usage
 	if response.Model != "" {
 		usage.Model = response.Model
 	}
-	usage.Input = sumTokens(rawUsage.Input, rawUsage.ToolInput)
-	usage.Output = sumTokens(rawUsage.Output, rawUsage.Thoughts)
+	usage.Input = rawUsage.Input + rawUsage.ToolInput
+	usage.Output = rawUsage.Output + rawUsage.Thoughts
 	usage.CacheRead = rawUsage.CacheRead
 	return true
 }
 
 func ParseGeminiInteraction(body []byte, usage *protos.AIUsage) bool {
 	var response *geminiInteractionResponse
-	if json.Unmarshal(body, &response) != nil || response == nil || response.Usage == nil {
+	if unmarshalResponse(body, &response) != nil || response == nil || response.Usage == nil {
 		return false
 	}
 	rawUsage := response.Usage
@@ -53,8 +50,8 @@ func ParseGeminiInteraction(body []byte, usage *protos.AIUsage) bool {
 	if usage.Model == "" {
 		usage.Model = response.Agent
 	}
-	usage.Input = sumTokens(rawUsage.Input, rawUsage.ToolInput)
-	usage.Output = sumTokens(rawUsage.Output, rawUsage.Thoughts)
+	usage.Input = rawUsage.Input + rawUsage.ToolInput
+	usage.Output = rawUsage.Output + rawUsage.Thoughts
 	usage.CacheRead = rawUsage.CacheRead
 	return true
 }
