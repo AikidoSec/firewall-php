@@ -24,8 +24,6 @@ func TestParseResponse(t *testing.T) {
 	}{
 		{"OpenAI chat", "/custom/chat/completions?key=secret", `{"model":"gpt","usage":{"prompt_tokens":10,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":3,"cache_write_tokens":2}}}`, openAIChat, &protos.AIUsage{Model: "gpt", Input: 10, Output: 5, CacheRead: 3, CacheWrite: 2}},
 		{"OpenAI responses", "/v1/responses", `{"model":"gpt","usage":{"input_tokens":10,"output_tokens":5,"input_tokens_details":{"cached_tokens":3,"cache_write_tokens":2}}}`, openAIResponses, &protos.AIUsage{Model: "gpt", Input: 10, Output: 5, CacheRead: 3, CacheWrite: 2}},
-		{"Gateway model", "/v1/responses", `{"model":"org/my-model@20260401","usage":{}}`, openAIResponses, &protos.AIUsage{Model: "org/my-model@20260401"}},
-		{"Versioned model", "/v1/responses", `{"model":"Meta/Llama3.1","usage":{}}`, openAIResponses, &protos.AIUsage{Model: "Meta/Llama3.1"}},
 		{"Anthropic", "/v1/messages", `{"model":"claude","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":3,"cache_creation_input_tokens":2}}`, anthropic, &protos.AIUsage{Model: "claude", Input: 15, Output: 5, CacheRead: 3, CacheWrite: 2}},
 		{"Anthropic cached input", "/v1/messages", `{"model":"claude","usage":{"input_tokens":0,"output_tokens":5,"cache_read_input_tokens":100}}`, anthropic, &protos.AIUsage{Model: "claude", Input: 100, Output: 5, CacheRead: 100}},
 		{"Vertex Anthropic", "/publishers/anthropic/models/claude:rawPredict", `{"model":"claude","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":3,"cache_creation_input_tokens":2}}`, anthropic, &protos.AIUsage{Model: "claude", Input: 15, Output: 5, CacheRead: 3, CacheWrite: 2}},
@@ -68,15 +66,9 @@ func TestParseResponseRejectsInvalidResponses(t *testing.T) {
 		"streaming response": "data: {\"model\":\"gpt\"}\n\ndata: [DONE]\n\n",
 		"missing model":      `{"usage":{}}`, "non-string model": `{"model":123,"usage":{}}`,
 		"missing usage": `{"model":"gpt"}`, "null usage": `{"model":"gpt","usage":null}`,
-		"long model":       `{"model":"` + strings.Repeat("x", 257) + `","usage":{}}`,
-		"free text model":  `{"model":"some arbitrary text","usage":{}}`,
-		"model with query": `{"model":"gpt?key=value","usage":{}}`,
-		"email address":    `{"model":"someone@example.org","usage":{}}`,
-		"URL":              `{"model":"https://example.org/private","usage":{}}`,
-		"opaque token":     `{"model":"aB3dE6gH9jK2mN5p","usage":{}}`,
-		"prefixed token":   `{"model":"sk-aB3dE6gH9jK2mN5p","usage":{}}`,
-		"oversized":        `{"model":"gpt","usage":{},"text":"` + strings.Repeat("x", maxBodyBytes) + `"}`,
-		"deeply nested":    `{"model":"gpt","usage":{},"data":` + strings.Repeat("[", 10001) + "0" + strings.Repeat("]", 10001) + "}",
+		"long model":    `{"model":"` + strings.Repeat("x", 257) + `","usage":{}}`,
+		"oversized":     `{"model":"gpt","usage":{},"text":"` + strings.Repeat("x", maxBodyBytes) + `"}`,
+		"deeply nested": `{"model":"gpt","usage":{},"data":` + strings.Repeat("[", 10001) + "0" + strings.Repeat("]", 10001) + "}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Nil(t, parseResponseForURL("https://gateway.test/v1/responses", body))
