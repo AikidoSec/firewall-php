@@ -32,6 +32,7 @@ bool blocking;
 bool disable;
 bool disk_logs; // When enabled, all configured log levels are written to disk. Otherwise, warnings and errors are written to stderr.
 bool collect_api_schema;
+bool ai_network_capture;
 // When enabled, the Agent listens for cloud config updates over a Server-Sent Events stream, on top of polling.
 bool sse;
 int max_body_bytes;

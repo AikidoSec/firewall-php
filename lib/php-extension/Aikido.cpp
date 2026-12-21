@@ -172,6 +172,7 @@ PHP_GINIT_FUNCTION(aikido) {
     aikido_globals->disable = false;
     aikido_globals->disk_logs = false;
     aikido_globals->collect_api_schema = false;
+    aikido_globals->ai_network_capture = false;
     aikido_globals->sse = false;
     aikido_globals->max_body_bytes = 0;
     aikido_globals->localhost_allowed_by_default = false;

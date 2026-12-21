@@ -42,6 +42,22 @@ AIKIDO_HANDLER_FUNCTION(handle_pre_curl_exec) {
     eventCacheStack.Top().moduleName = "curl";
 }
 
+static void CaptureCurlResponse(zval* handle, const std::string& url, const std::string& status, zval* result) {
+#if PHP_VERSION_ID >= 80000 && LIBCURL_VERSION_NUM >= 0x074800
+    if (!AIKIDO_GLOBAL(ai_network_capture) || EG(exception) || Z_TYPE_P(result) != IS_STRING ||
+        status.size() != 3 || status[0] != '2' || CallPhpFunctionCurlGetInfo(handle, CURLINFO_EFFECTIVE_METHOD) != "POST") {
+        return;
+    }
+    auto type = ToLowercase(CallPhpFunctionCurlGetInfo(handle, CURLINFO_CONTENT_TYPE));
+    type = type.substr(0, type.find(';'));
+    if (type != "application/json" && (type.size() < 5 || type.compare(type.size() - 5, 5, "+json") != 0)) {
+        return;
+    }
+    GoString body{Z_STRVAL_P(result), static_cast<ptrdiff_t>(Z_STRLEN_P(result))};
+    AIKIDO_GLOBAL(requestProcessorInstance).CaptureAIResponse(url, body);
+#endif
+}
+
 AIKIDO_HANDLER_FUNCTION(handle_post_curl_exec) {
     zval *curlHandle = NULL;
 
@@ -64,6 +80,7 @@ AIKIDO_HANDLER_FUNCTION(handle_post_curl_exec) {
     eventCacheStack.Top().outgoingRequestEffectiveUrlPort = CallPhpFunctionCurlGetInfo(curlHandle, CURLINFO_PRIMARY_PORT);
     eventCacheStack.Top().outgoingRequestResolvedIp = CallPhpFunctionCurlGetInfo(curlHandle, CURLINFO_PRIMARY_IP);
     std::string outgoingRequestResponseCode = CallPhpFunctionCurlGetInfo(curlHandle, CURLINFO_RESPONSE_CODE);
+    CaptureCurlResponse(curlHandle, eventCacheStack.Top().outgoingRequestEffectiveUrl, outgoingRequestResponseCode, return_value);
     
     // if outgoingRequestResponseCode starts with 3, it's a redirect 
     if (!outgoingRequestResponseCode.empty() && outgoingRequestResponseCode.substr(0, 1) == "3") {
