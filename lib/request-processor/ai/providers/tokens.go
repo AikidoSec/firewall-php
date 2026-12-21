@@ -9,17 +9,19 @@ import (
 
 const maxSafeInteger = 1<<53 - 1
 
-var tokenCounts = jsonv2.WithUnmarshalers(jsonv2.UnmarshalFunc(unmarshalTokenCount))
+var tokenCounts = jsonv2.WithUnmarshalers(jsonv2.UnmarshalFunc(func(data []byte, count *int64) error {
+	*count = tokenCount(data)
+	return nil
+}))
 
 func unmarshalResponse(body []byte, response any) error {
 	return jsonv2.Unmarshal(body, response, json.DefaultOptionsV1(), tokenCounts)
 }
 
-func unmarshalTokenCount(data []byte, count *int64) error {
+func tokenCount(data []byte) int64 {
 	n, err := strconv.ParseFloat(string(data), 64)
 	if err != nil || n < 0 || n > maxSafeInteger || n != math.Trunc(n) {
-		n = 0
+		return 0
 	}
-	*count = int64(n)
-	return nil
+	return int64(n)
 }

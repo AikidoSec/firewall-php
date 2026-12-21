@@ -1,14 +1,17 @@
 package providers
 
-import "main/ipc/protos"
+import (
+	"encoding/json"
+	"main/ipc/protos"
+)
 
 type anthropicResponse struct {
 	Model string `json:"model"`
 	Usage *struct {
-		Input      *int64 `json:"input_tokens"`
-		Output     *int64 `json:"output_tokens"`
-		CacheRead  int64  `json:"cache_read_input_tokens"`
-		CacheWrite int64  `json:"cache_creation_input_tokens"`
+		Input      json.RawMessage `json:"input_tokens"`
+		Output     json.RawMessage `json:"output_tokens"`
+		CacheRead  int64           `json:"cache_read_input_tokens"`
+		CacheWrite int64           `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
 }
 
@@ -36,13 +39,6 @@ func decodeAnthropic(body []byte) *anthropicResponse {
 	return response
 }
 
-func (response *anthropicResponse) inputOutputTokens() (input, output int64) {
-	rawUsage := response.Usage
-	if rawUsage.Input != nil {
-		input = *rawUsage.Input
-	}
-	if rawUsage.Output != nil {
-		output = *rawUsage.Output
-	}
-	return input, output
+func (response *anthropicResponse) inputOutputTokens() (int64, int64) {
+	return tokenCount(response.Usage.Input), tokenCount(response.Usage.Output)
 }

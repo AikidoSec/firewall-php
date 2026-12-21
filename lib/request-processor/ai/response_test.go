@@ -47,6 +47,7 @@ func TestParseResponse(t *testing.T) {
 		{"OpenAI invalid cache", "/chat/completions", `{"model":"gpt","usage":{"prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":"3"}}}`, openAIChat, &protos.AIUsage{Model: "gpt", Input: 10}},
 		{"Anthropic invalid input", "/v1/messages", `{"model":"claude","usage":{"input_tokens":-1,"cache_read_input_tokens":3}}`, anthropic, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
 		{"Bedrock invalid cache", "/model/claude/converse", `{"usage":{"inputTokens":10,"cacheReadInputTokens":9223372036854775807}}`, bedrockConverse, &protos.AIUsage{Model: "claude", Input: 10}},
+		{"Bedrock null counts", "/model/claude/invoke", `{"usage":{"input_tokens":null,"output_tokens":null,"cache_read_input_tokens":3}}`, bedrockInvoke, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
 		{"Bedrock invalid input", "/model/claude/invoke", `{"usage":{"input_tokens":"bad"}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
 		{"Gemini invalid thoughts", "/models/gemini:generateContent", `{"usageMetadata":{"candidatesTokenCount":3,"thoughtsTokenCount":"5"}}`, gemini, &protos.AIUsage{Model: "gemini", Output: 3}},
 		{"Gemini invalid tool tokens", "/v1beta/interactions", `{"model":"gemini","usage":{"total_input_tokens":10,"total_tool_use_tokens":true}}`, geminiInteraction, &protos.AIUsage{Model: "gemini", Input: 10}},
