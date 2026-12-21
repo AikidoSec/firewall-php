@@ -47,6 +47,9 @@ func TestParseResponse(t *testing.T) {
 		{"OpenAI invalid cache", "/chat/completions", `{"model":"gpt","usage":{"prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":"3"}}}`, openAIChat, &protos.AIUsage{Model: "gpt", Input: 10}},
 		{"Anthropic invalid input", "/v1/messages", `{"model":"claude","usage":{"input_tokens":-1,"cache_read_input_tokens":3}}`, anthropic, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
 		{"Bedrock invalid cache", "/model/claude/converse", `{"usage":{"inputTokens":10,"cacheReadInputTokens":9223372036854775807}}`, bedrockConverse, &protos.AIUsage{Model: "claude", Input: 10}},
+		{"Bedrock missing counts", "/model/claude/invoke", `{"usage":{"prompt_tokens":10}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
+		{"Bedrock empty usage", "/model/claude/invoke", `{"usage":{}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
+		{"Bedrock cache only", "/model/claude/invoke", `{"usage":{"cache_read_input_tokens":3}}`, bedrockInvoke, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
 		{"Bedrock null counts", "/model/claude/invoke", `{"usage":{"input_tokens":null,"output_tokens":null,"cache_read_input_tokens":3}}`, bedrockInvoke, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
 		{"Bedrock invalid input", "/model/claude/invoke", `{"usage":{"input_tokens":"bad"}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
 		{"Gemini invalid thoughts", "/models/gemini:generateContent", `{"usageMetadata":{"candidatesTokenCount":3,"thoughtsTokenCount":"5"}}`, gemini, &protos.AIUsage{Model: "gemini", Output: 3}},
@@ -81,7 +84,6 @@ func TestParseResponseRejectsInvalidResponses(t *testing.T) {
 		})
 	}
 	require.Nil(t, parseResponseForURL("https://gateway.test/model/claude/invoke", `{"model":"claude"}`))
-	require.Nil(t, parseResponseForURL("https://gateway.test/model/claude/invoke", `{"usage":{"prompt_tokens":10}}`))
 }
 
 func TestParseResponseRejectsMalformedUsage(t *testing.T) {
