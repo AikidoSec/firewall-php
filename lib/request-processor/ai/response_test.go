@@ -66,9 +66,11 @@ func TestParseResponseRejectsInvalidResponses(t *testing.T) {
 		"streaming response": "data: {\"model\":\"gpt\"}\n\ndata: [DONE]\n\n",
 		"missing model":      `{"usage":{}}`, "non-string model": `{"model":123,"usage":{}}`,
 		"missing usage": `{"model":"gpt"}`, "null usage": `{"model":"gpt","usage":null}`,
-		"long model":    `{"model":"` + strings.Repeat("x", 257) + `","usage":{}}`,
-		"oversized":     `{"model":"gpt","usage":{},"text":"` + strings.Repeat("x", maxBodyBytes) + `"}`,
-		"deeply nested": `{"model":"gpt","usage":{},"data":` + strings.Repeat("[", 10001) + "0" + strings.Repeat("]", 10001) + "}",
+		"long model":       `{"model":"` + strings.Repeat("x", 257) + `","usage":{}}`,
+		"free text model":  `{"model":"some arbitrary text","usage":{}}`,
+		"model with query": `{"model":"gpt?key=value","usage":{}}`,
+		"oversized":        `{"model":"gpt","usage":{},"text":"` + strings.Repeat("x", maxBodyBytes) + `"}`,
+		"deeply nested":    `{"model":"gpt","usage":{},"data":` + strings.Repeat("[", 10001) + "0" + strings.Repeat("]", 10001) + "}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Nil(t, parseResponseForURL("https://gateway.test/v1/responses", body))
@@ -88,6 +90,10 @@ func TestParseResponseRejectsMalformedUsage(t *testing.T) {
 		{"Bedrock Converse output", "/model/claude/converse", `{"usage":{"inputTokens":10,"outputTokens":false}}`},
 		{"Bedrock Invoke usage", "/model/claude/invoke", `{"usage":[]}`},
 		{"Gemini thoughts", "/models/gemini:generateContent", `{"usageMetadata":{"promptTokenCount":10,"thoughtsTokenCount":"5"}}`},
+		{"OpenAI total overflow", "/v1/responses", `{"model":"gpt","usage":{"input_tokens":9223372036854775807,"output_tokens":1}}`},
+		{"Anthropic input overflow", "/v1/messages", `{"model":"claude","usage":{"input_tokens":9223372036854775807,"cache_read_input_tokens":9223372036854775807,"cache_creation_input_tokens":2}}`},
+		{"Bedrock input overflow", "/model/claude/converse", `{"usage":{"inputTokens":9223372036854775807,"cacheReadInputTokens":9223372036854775807,"cacheWriteInputTokens":2}}`},
+		{"Gemini negative thoughts", "/models/gemini:generateContent", `{"usageMetadata":{"candidatesTokenCount":3,"thoughtsTokenCount":-1}}`},
 		{"Bedrock null", "/model/claude/converse", `null`},
 		{"Gemini null", "/models/gemini:generateContent", `null`},
 		{"Gemini missing usage", "/models/gemini:generateContent", `{}`},
