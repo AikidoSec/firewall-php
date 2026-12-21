@@ -11,11 +11,12 @@ def run_test():
         return
     assert response.json() == {'model': 'test-model', 'usage': {'input_tokens': 10, 'output_tokens': 5}}
     assert wait_until(heartbeat, 90) is not None
-    assert heartbeat()['ai'] == [{
+    usage = heartbeat()['ai']
+    assert usage == [{
         'provider': f'http://127.0.0.1:{get_mock_port()}',
         'model': 'test-model', 'calls': 1,
         'tokens': {'input': 10, 'output': 5, 'total': 15, 'cacheRead': 0, 'cacheWrite': 0},
-    }]
+    }], usage
 
 
 if __name__ == '__main__':
