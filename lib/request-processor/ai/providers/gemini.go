@@ -37,8 +37,8 @@ func ParseGemini(body []byte, usage *protos.AIUsage) bool {
 	if response.Model != "" {
 		usage.Model = response.Model
 	}
-	usage.Input = rawUsage.Input + rawUsage.ToolInput
-	usage.Output = rawUsage.Output + rawUsage.Thoughts
+	usage.Input = sumTokens(rawUsage.Input, rawUsage.ToolInput)
+	usage.Output = sumTokens(rawUsage.Output, rawUsage.Thoughts)
 	usage.CacheRead = rawUsage.CacheRead
 	return true
 }
@@ -53,8 +53,8 @@ func ParseGeminiInteraction(body []byte, usage *protos.AIUsage) bool {
 	if usage.Model == "" {
 		usage.Model = response.Agent
 	}
-	usage.Input = rawUsage.Input + rawUsage.ToolInput
-	usage.Output = rawUsage.Output + rawUsage.Thoughts
+	usage.Input = sumTokens(rawUsage.Input, rawUsage.ToolInput)
+	usage.Output = sumTokens(rawUsage.Output, rawUsage.Thoughts)
 	usage.CacheRead = rawUsage.CacheRead
 	return true
 }

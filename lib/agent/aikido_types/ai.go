@@ -1,6 +1,9 @@
 package aikido_types
 
-import "main/ipc/protos"
+import (
+	"main/ipc/protos"
+	"math"
+)
 
 type AITokens struct {
 	Input      int64 `json:"input"`
@@ -23,6 +26,9 @@ func (server *ServerData) StoreAIUsage(call *protos.AIUsage) {
 	if call == nil || call.Provider == "" || call.Model == "" {
 		return
 	}
+	if call.Input < 0 || call.Output < 0 || call.CacheRead < 0 || call.CacheWrite < 0 {
+		return
+	}
 	server.AIMutex.Lock()
 	defer server.AIMutex.Unlock()
 	if server.AI == nil {
@@ -31,6 +37,11 @@ func (server *ServerData) StoreAIUsage(call *protos.AIUsage) {
 	key := AIKey{Provider: call.Provider, Model: call.Model}
 	stats, found := server.AI[key]
 	if !found && len(server.AI) >= MaxNumberOfStoredAIStats {
+		return
+	}
+	remaining := math.MaxInt64 - stats.Tokens.Total
+	if stats.Calls == math.MaxInt64 || call.Input > remaining || call.Output > remaining-call.Input ||
+		call.CacheRead > math.MaxInt64-stats.Tokens.CacheRead || call.CacheWrite > math.MaxInt64-stats.Tokens.CacheWrite {
 		return
 	}
 	stats.Provider, stats.Model = call.Provider, call.Model
