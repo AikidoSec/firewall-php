@@ -1,9 +1,6 @@
 package aikido_types
 
-import (
-	"main/ipc/protos"
-	"math"
-)
+import "main/ipc/protos"
 
 type AITokens struct {
 	Input      int64 `json:"input"`
@@ -37,21 +34,11 @@ func (server *ServerData) StoreAIUsage(call *protos.AIUsage) {
 		return
 	}
 	stats.Provider, stats.Model = call.Provider, call.Model
-	stats.Calls += safeIncrement(stats.Calls, 1)
-	tokens := &stats.Tokens
-	input := safeIncrement(tokens.Total, call.Input)
-	output := safeIncrement(tokens.Total+input, call.Output)
-	tokens.Input += input
-	tokens.Output += output
-	tokens.Total += input + output
-	tokens.CacheRead += safeIncrement(tokens.CacheRead, call.CacheRead)
-	tokens.CacheWrite += safeIncrement(tokens.CacheWrite, call.CacheWrite)
+	stats.Calls++
+	stats.Tokens.Input += call.Input
+	stats.Tokens.Output += call.Output
+	stats.Tokens.Total += call.Input + call.Output
+	stats.Tokens.CacheRead += call.CacheRead
+	stats.Tokens.CacheWrite += call.CacheWrite
 	server.AI[key] = stats
-}
-
-func safeIncrement(current, count int64) int64 {
-	if count < 0 || count > math.MaxInt64-current {
-		return 0
-	}
-	return count
 }
