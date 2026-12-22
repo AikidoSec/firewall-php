@@ -95,6 +95,13 @@ AIKIDO_HANDLER_FUNCTION(handle_pre_curl_setopt) {
 
     if (!zend_get_constant_str(ZEND_STRL("CURLINFO_EFFECTIVE_METHOD"))) return;
 
+    // PHP 8.6 changed the bound object parameter of zend_create_closure from zval* to zend_object*.
+    struct ClosureThis {
+        zval* value;
+        operator zval*() const { return value; }
+        operator zend_object*() const { return Z_OBJ_P(value); }
+    };
+
     // Binding the original closure as $this lets cURL manage its lifetime across copies and resets.
     zend_function wrapper = {};
     wrapper.type = ZEND_INTERNAL_FUNCTION;
@@ -102,7 +109,7 @@ AIKIDO_HANDLER_FUNCTION(handle_pre_curl_setopt) {
     wrapper.common.scope = zend_ce_closure;
     wrapper.internal_function.handler = CurlWrite;
     zval wrapped;
-    zend_create_closure(&wrapped, &wrapper, zend_ce_closure, zend_ce_closure, callback);
+    zend_create_closure(&wrapped, &wrapper, zend_ce_closure, zend_ce_closure, ClosureThis{callback});
     zend_string_release(wrapper.common.function_name);
     zval_ptr_dtor(callback);
     ZVAL_COPY_VALUE(callback, &wrapped);
