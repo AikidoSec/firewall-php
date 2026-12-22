@@ -97,8 +97,12 @@ ACTION_STATUS Action::Execute(std::string &event) {
     }
     std::string actionType = eventJson["action"];
 
-    if (actionType == "block_outbound" ||
-        (actionType == "throw" && AIKIDO_GLOBAL(requestProcessorInstance).IsBlockingEnabled())) {
+    const bool isOutboundBlock = actionType == "block_outbound";
+    const bool isThrowAction = actionType == "throw";
+    const bool isBlockingEnabled =
+        AIKIDO_GLOBAL(requestProcessorInstance).IsBlockingEnabled();
+
+    if (isOutboundBlock || (isThrowAction && isBlockingEnabled)) {
         return executeThrow(eventJson);
     } else if (actionType == "exit") {
         return executeExit(eventJson);
