@@ -37,25 +37,49 @@ func collectInputStrings(obj interface{}, path string, depth int, results map[st
 			collectInputStrings(val.Index(i).Interface(), prefix+fmt.Sprintf(".[%d]", i), depth+1, results)
 		}
 
-		// Add array as string to results
-		// This prevents bypassing the firewall by HTTP Parameter Pollution
-		// Example: ?param=value1&param=value2 will be treated as array by express
-		// If its used inside a string, it will be converted to a comma separated string
-		if val.Len() > 0 {
-			var values []string
-			for i := 0; i < val.Len(); i++ {
-				values = append(values, reflect.ValueOf(val.Index(i).Interface()).String())
-			}
-			results[strings.Join(values, ",")] = path
+		if joined, ok := joinFlatArray(val); ok {
+			results[joined] = path
 		}
-
 	case reflect.String:
-		str := val.String()
-		results[str] = path
-		jwt := tryDecodeAsJWT(str)
-		if jwt.JWT {
-			collectInputStrings(jwt.Object, prefix+"<jwt>", depth+1, results)
+		collectScalarString(val.String(), path, depth, results)
+	}
+}
+
+// PHP applications may pass implode(',', $values) to a sink.
+// Nested arrays and objects trigger conversion warnings or errors.
+func joinFlatArray(array reflect.Value) (string, bool) {
+	var parts []string
+	for i := 0; i < array.Len(); i++ {
+		value := array.Index(i).Interface()
+		v := reflect.ValueOf(value)
+		var part string
+		switch {
+		case v.Kind() == reflect.String:
+			part = v.String()
+		case v.Kind() == reflect.Bool:
+			if v.Bool() {
+				part = "1"
+			}
+		case !v.IsValid():
+			part = ""
+		case v.CanInt() || v.CanUint() || v.CanFloat():
+			part = fmt.Sprint(value)
+		default:
+			return "", false
 		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, ","), len(parts) > 0
+}
+
+func collectScalarString(str, path string, depth int, results map[string]string) {
+	results[str] = path
+	jwt := tryDecodeAsJWT(str)
+	if jwt.JWT {
+		if depth == 0 {
+			path = ""
+		}
+		collectInputStrings(jwt.Object, path+"<jwt>", depth+1, results)
 	}
 }
 

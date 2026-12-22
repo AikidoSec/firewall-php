@@ -19,6 +19,9 @@ func TestBodyIndexMatchesParsedBody(t *testing.T) {
 		direct bool
 	}{
 		{"object", `{"outer":{"records":[{"id":"one"},{"id":"two"}]},"x":"` + jwt + `","escaped\u0020key":"a\nb"}`, true},
+		{"flat array", `{"arr":["a",2,true,false,null,"b"]}`, true},
+		{"nested array", `["before",["inner","values"],"after"]`, true},
+		{"object in array", `["before",{"key":"value"},"after"]`, true},
 		{"mixed array", ` [[],{},null,false,true,4.50e+07,-0,9007199254740993,"text",["nested","list"]] `, true},
 		{"empty keys and array entries", `{"":{"":[""]},"zero":[],"empty":{}}`, true},
 		{"large exponent", `{"number":-1e9999}`, true},

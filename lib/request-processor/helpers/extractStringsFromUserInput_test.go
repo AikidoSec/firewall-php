@@ -218,7 +218,7 @@ func TestExtractStringsFromUserInput(t *testing.T) {
 		}
 	})
 
-	t.Run("it concatenates array values", func(t *testing.T) {
+	t.Run("it joins flat arrays using PHP scalar conversions", func(t *testing.T) {
 		obj := map[string]interface{}{
 			"arr": []interface{}{"1", "2", "3"},
 		}
@@ -236,34 +236,36 @@ func TestExtractStringsFromUserInput(t *testing.T) {
 		}
 
 		obj = map[string]interface{}{
-			"arr": []interface{}{"1", 2, true, nil, nil, map[string]interface{}{"test": "test"}},
+			"arr": []interface{}{"a", 2, true, false, nil, "b"},
 		}
 
 		expected = map[string]string{
-			"arr":  ".",
-			"1":    ".arr.[0]",
-			"test": ".arr.[5].test",
-			"1,<int Value>,<bool Value>,<invalid Value>,<invalid Value>,<map[string]interface {} Value>": ".arr",
+			"arr":       ".",
+			"a":         ".arr.[0]",
+			"b":         ".arr.[5]",
+			"a,2,1,,,b": ".arr",
 		}
 		actual = ExtractStringsFromUserInput(obj)
 		if !reflect.DeepEqual(expected, actual) {
 			t.Errorf("Expected %v, got %v", expected, actual)
 		}
+	})
 
-		obj = map[string]interface{}{
-			"arr": []interface{}{"1", 2, true, nil, nil, map[string]interface{}{"test": []string{"test123", "test345"}}},
+	t.Run("it skips the parent join but still indexes objects and later elements", func(t *testing.T) {
+		obj := map[string]interface{}{
+			"arr": []interface{}{"before", map[string]interface{}{"test": []string{"test123", "test345"}}, "after"},
 		}
 
-		expected = map[string]string{
+		expected := map[string]string{
 			"arr":             ".",
-			"1":               ".arr.[0]",
-			"test":            ".arr.[5]",
-			"test123":         ".arr.[5].test.[0]",
-			"test345":         ".arr.[5].test.[1]",
-			"test123,test345": ".arr.[5].test",
-			"1,<int Value>,<bool Value>,<invalid Value>,<invalid Value>,<map[string]interface {} Value>": ".arr",
+			"before":          ".arr.[0]",
+			"test":            ".arr.[1]",
+			"test123":         ".arr.[1].test.[0]",
+			"test345":         ".arr.[1].test.[1]",
+			"test123,test345": ".arr.[1].test",
+			"after":           ".arr.[2]",
 		}
-		actual = ExtractStringsFromUserInput(obj)
+		actual := ExtractStringsFromUserInput(obj)
 		if !reflect.DeepEqual(expected, actual) {
 			t.Errorf("Expected %v, got %v", expected, actual)
 		}
@@ -315,9 +317,8 @@ func TestExtractStringsFromUserInput(t *testing.T) {
 		}
 
 		expected = map[string]string{
-			"arr":                    ".",
-			"deep_value":             ".arr.[0].[0]",
-			"<[]interface {} Value>": ".arr",
+			"arr":        ".",
+			"deep_value": ".arr.[0].[0]",
 		}
 		actual = ExtractStringsFromUserInput(obj)
 		if !reflect.DeepEqual(expected, actual) {
