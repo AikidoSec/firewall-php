@@ -31,8 +31,5 @@ func ParseResponse(kind ResponseKind, usage *protos.AIUsage, body string) *proto
 	if !parsed || usage.Model == "" || len(usage.Model) > 256 {
 		return nil
 	}
-	if usage.Input < 0 || usage.Output < 0 || usage.CacheRead < 0 || usage.CacheWrite < 0 {
-		return nil
-	}
 	return usage
 }

@@ -3,7 +3,6 @@ package ai
 import (
 	"fmt"
 	"main/ipc/protos"
-	"math"
 	"strings"
 	"testing"
 	"unsafe"
@@ -45,6 +44,16 @@ func TestParseResponse(t *testing.T) {
 		{"Bedrock ARN model", "/model/arn%3Aaws%3Abedrock%3Aregion%3Aaccount%3Amodel%2Fname/invoke", `{"model":"claude","usage":{"input_tokens":10}}`, bedrockInvoke, &protos.AIUsage{Model: "claude", Input: 10}},
 		{"Bedrock Converse ARN without response model", "/model/arn%3Aaws%3Abedrock%3Aus-east-1%3A123456789012%3Ainference-profile%2Fmy-profile/converse", `{"usage":{"inputTokens":10,"outputTokens":5}}`, bedrockConverse, &protos.AIUsage{Model: "arn:aws:bedrock:us-east-1:123456789012:inference-profile/my-profile", Input: 10, Output: 5}},
 		{"Bedrock Invoke ARN without response model", "/model/arn%3Aaws%3Abedrock%3Aus-east-1%3A123456789012%3Ainference-profile%2Fmy-profile/invoke", `{"usage":{"input_tokens":10,"output_tokens":5}}`, bedrockInvoke, &protos.AIUsage{Model: "arn:aws:bedrock:us-east-1:123456789012:inference-profile/my-profile", Input: 10, Output: 5}},
+		{"OpenAI invalid cache", "/chat/completions", `{"model":"gpt","usage":{"prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":"3"}}}`, openAIChat, &protos.AIUsage{Model: "gpt", Input: 10}},
+		{"Anthropic invalid input", "/v1/messages", `{"model":"claude","usage":{"input_tokens":-1,"cache_read_input_tokens":3}}`, anthropic, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
+		{"Bedrock invalid cache", "/model/claude/converse", `{"usage":{"inputTokens":10,"cacheReadInputTokens":9223372036854775807}}`, bedrockConverse, &protos.AIUsage{Model: "claude", Input: 10}},
+		{"Bedrock missing counts", "/model/claude/invoke", `{"usage":{"prompt_tokens":10}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
+		{"Bedrock empty usage", "/model/claude/invoke", `{"usage":{}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
+		{"Bedrock cache only", "/model/claude/invoke", `{"usage":{"cache_read_input_tokens":3}}`, bedrockInvoke, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
+		{"Bedrock null counts", "/model/claude/invoke", `{"usage":{"input_tokens":null,"output_tokens":null,"cache_read_input_tokens":3}}`, bedrockInvoke, &protos.AIUsage{Model: "claude", Input: 3, CacheRead: 3}},
+		{"Bedrock invalid input", "/model/claude/invoke", `{"usage":{"input_tokens":"bad"}}`, bedrockInvoke, &protos.AIUsage{Model: "claude"}},
+		{"Gemini invalid thoughts", "/models/gemini:generateContent", `{"usageMetadata":{"candidatesTokenCount":3,"thoughtsTokenCount":"5"}}`, gemini, &protos.AIUsage{Model: "gemini", Output: 3}},
+		{"Gemini invalid tool tokens", "/v1beta/interactions", `{"model":"gemini","usage":{"total_input_tokens":10,"total_tool_use_tokens":true}}`, geminiInteraction, &protos.AIUsage{Model: "gemini", Input: 10}},
 		{"nesting characters in text", "/v1/responses", `{"model":"gpt","usage":{},"text":"[[[\"\\}}"}`, openAIResponses, &protos.AIUsage{Model: "gpt"}},
 	}
 	for _, tt := range tests {
@@ -75,7 +84,6 @@ func TestParseResponseRejectsInvalidResponses(t *testing.T) {
 		})
 	}
 	require.Nil(t, parseResponseForURL("https://gateway.test/model/claude/invoke", `{"model":"claude"}`))
-	require.Nil(t, parseResponseForURL("https://gateway.test/model/claude/invoke", `{"usage":{"prompt_tokens":10}}`))
 }
 
 func TestParseResponseRejectsMalformedUsage(t *testing.T) {
@@ -83,19 +91,13 @@ func TestParseResponseRejectsMalformedUsage(t *testing.T) {
 		name, path, body string
 	}{
 		{"OpenAI chat details", "/v1/chat/completions", `{"model":"gpt","usage":{"prompt_tokens":10,"prompt_tokens_details":[]}}`},
-		{"OpenAI responses input", "/v1/responses", `{"model":"gpt","usage":{"input_tokens":"10"}}`},
-		{"Anthropic cache", "/v1/messages", `{"model":"claude","usage":{"input_tokens":10,"cache_read_input_tokens":"3"}}`},
-		{"Bedrock Converse output", "/model/claude/converse", `{"usage":{"inputTokens":10,"outputTokens":false}}`},
 		{"Bedrock Invoke usage", "/model/claude/invoke", `{"usage":[]}`},
-		{"Gemini thoughts", "/models/gemini:generateContent", `{"usageMetadata":{"promptTokenCount":10,"thoughtsTokenCount":"5"}}`},
 		{"Bedrock null", "/model/claude/converse", `null`},
 		{"Gemini null", "/models/gemini:generateContent", `null`},
 		{"Gemini missing usage", "/models/gemini:generateContent", `{}`},
 		{"Gemini interactions missing model", "/v1beta/interactions", `{"usage":{"total_input_tokens":10}}`},
 		{"Gemini interactions missing usage", "/v1beta/interactions", `{"model":"gemini-2.5-flash"}`},
 		{"Gemini interactions null usage", "/v1beta/interactions", `{"model":"gemini-2.5-flash","usage":null}`},
-		{"Gemini interactions malformed input", "/v1beta/interactions", `{"model":"gemini-2.5-flash","usage":{"total_input_tokens":"10"}}`},
-		{"Gemini interactions malformed cache", "/v1beta/interactions", `{"model":"gemini-2.5-flash","usage":{"total_cached_tokens":true}}`},
 		{"Gemini interactions null", "/v1beta/interactions", `null`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -157,21 +159,17 @@ func TestClassifyURLOwnsDerivedStrings(t *testing.T) {
 }
 
 func TestTokenCounts(t *testing.T) {
-	for _, value := range []string{"-1", "1.5", "1e2", `"10"`, "true", "{}", "[]", "9223372036854775808", "18446744073709551615"} {
+	for value, want := range map[string]int64{
+		"1e2": 100, "5.0": 5, "9007199254740991": 1<<53 - 1,
+		"-1": 0, "1.5": 0, `"10"`: 0, "true": 0, "null": 0, "{}": 0, "[]": 0,
+		"9007199254740992": 0, "9223372036854775807": 0, "18446744073709551615": 0,
+	} {
 		t.Run(value, func(t *testing.T) {
 			body := fmt.Sprintf(`{"model":"gpt","usage":{"input_tokens":%s,"output_tokens":5}}`, value)
 			call := parseResponseForURL("https://gateway.test/v1/responses", body)
-			require.Nil(t, call)
+			require.NotNil(t, call)
+			require.Equal(t, want, call.Input)
+			require.Equal(t, int64(5), call.Output)
 		})
 	}
-	for _, value := range []int64{1 << 53, math.MaxInt64} {
-		body := fmt.Sprintf(`{"model":"gpt","usage":{"input_tokens":%d}}`, value)
-		call := parseResponseForURL("https://gateway.test/v1/responses", body)
-		require.NotNil(t, call)
-		require.Equal(t, value, call.Input)
-	}
-	call := parseResponseForURL("https://gateway.test/v1/responses", `{"model":"gpt","usage":{"input_tokens":null,"output_tokens":5}}`)
-	require.NotNil(t, call)
-	require.Zero(t, call.Input)
-	require.Equal(t, int64(5), call.Output)
 }

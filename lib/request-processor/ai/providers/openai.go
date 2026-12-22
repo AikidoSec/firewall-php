@@ -1,9 +1,6 @@
 package providers
 
-import (
-	"encoding/json"
-	"main/ipc/protos"
-)
+import "main/ipc/protos"
 
 type openAICacheDetails struct {
 	CacheRead  int64 `json:"cached_tokens"`
@@ -30,7 +27,7 @@ type openAIResponse struct {
 
 func ParseOpenAIChat(body []byte, usage *protos.AIUsage) bool {
 	var response *openAIChatResponse
-	if json.Unmarshal(body, &response) != nil || response == nil || response.Usage == nil {
+	if unmarshalResponse(body, &response) != nil || response == nil || response.Usage == nil {
 		return false
 	}
 	rawUsage := response.Usage
@@ -44,7 +41,7 @@ func ParseOpenAIChat(body []byte, usage *protos.AIUsage) bool {
 
 func ParseOpenAIResponses(body []byte, usage *protos.AIUsage) bool {
 	var response *openAIResponse
-	if json.Unmarshal(body, &response) != nil || response == nil || response.Usage == nil {
+	if unmarshalResponse(body, &response) != nil || response == nil || response.Usage == nil {
 		return false
 	}
 	rawUsage := response.Usage

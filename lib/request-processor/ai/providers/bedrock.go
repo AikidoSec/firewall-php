@@ -1,7 +1,6 @@
 package providers
 
 import (
-	"encoding/json"
 	"main/ipc/protos"
 	"strings"
 )
@@ -18,7 +17,7 @@ type bedrockConverseResponse struct {
 
 func ParseBedrockConverse(body []byte, usage *protos.AIUsage) bool {
 	var response *bedrockConverseResponse
-	if json.Unmarshal(body, &response) != nil || response == nil || response.Usage == nil {
+	if unmarshalResponse(body, &response) != nil || response == nil || response.Usage == nil {
 		return false
 	}
 	rawUsage := response.Usage
@@ -33,14 +32,13 @@ func ParseBedrockConverse(body []byte, usage *protos.AIUsage) bool {
 
 func ParseBedrockInvoke(body []byte, usage *protos.AIUsage) bool {
 	response := decodeAnthropic(body)
-	if response == nil || (response.Usage.Input == nil && response.Usage.Output == nil) {
+	if response == nil {
 		return false
 	}
 	rawUsage := response.Usage
-	input, output := response.inputOutputTokens()
 	usage.Model = bedrockModel(usage.Model, response.Model)
-	usage.Input = input + rawUsage.CacheRead + rawUsage.CacheWrite
-	usage.Output = output
+	usage.Input = rawUsage.Input + rawUsage.CacheRead + rawUsage.CacheWrite
+	usage.Output = rawUsage.Output
 	usage.CacheRead = rawUsage.CacheRead
 	usage.CacheWrite = rawUsage.CacheWrite
 	return true
