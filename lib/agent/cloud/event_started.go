@@ -11,6 +11,13 @@ func SendStartEvent(server *ServerData) {
 		Type:  "started",
 		Agent: GetAgentInfo(server),
 		Time:  utils.GetTime(),
+		SupportedFeatures: []string{
+			"sidequest",
+			"request_count_exclusions",
+			"rate_limit_user_exclusions",
+			"packages",
+			"ai_monitoring",
+		},
 	}
 
 	response, err := SendCloudRequest(server, server.AikidoConfig.Endpoint, constants.EventsAPI, constants.EventsAPIMethod, startedEvent, constants.CloudRequestTimeoutInMs)
