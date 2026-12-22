@@ -1,5 +1,6 @@
 #include "Includes.h"
 #include "Zend/zend_closures.h"
+#include <cstdlib>
 
 AIKIDO_HANDLER_FUNCTION(handle_pre_curl_exec) {
     scopedTimer.SetSink(sink, "outgoing_http_op");
@@ -56,6 +57,19 @@ static bool IsJsonPost(zval* handle) {
     return type == "application/json" || jsonSuffix;
 }
 
+static constexpr size_t maxBodyBytes = 2 * 1024 * 1024;
+
+static bool PrepareCurlResponse(zval* handle, std::string& body) {
+    if (!IsJsonPost(handle)) return false;
+    auto url = CallPhpFunctionCurlGetInfo(handle, CURLINFO_EFFECTIVE_URL);
+    if (!AIKIDO_GLOBAL(requestProcessorInstance).IsAIURL(url)) return false;
+
+    auto length = CallPhpFunctionCurlGetInfo(handle, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T);
+    const long bytes = std::strtol(length.c_str(), nullptr, 10);
+    if (bytes > 0 && static_cast<size_t>(bytes) <= maxBodyBytes) body.reserve(bytes);
+    return true;
+}
+
 static ZEND_NAMED_FUNCTION(CurlWrite) {
     if (ZEND_NUM_ARGS() != 2 || !getThis()) return;
     auto* handle = ZEND_CALL_ARG(execute_data, 1);
@@ -65,9 +79,8 @@ static ZEND_NAMED_FUNCTION(CurlWrite) {
         stack.Top().activeCurlHandle == Z_OBJ_P(handle) && Z_TYPE_P(chunk) == IS_STRING) {
         auto& event = stack.Top();
         try {
-            constexpr size_t maxBodyBytes = 2 * 1024 * 1024;
             auto& body = event.curlResponseBody;
-            if ((body.empty() && !IsJsonPost(handle)) || Z_STRLEN_P(chunk) > maxBodyBytes - body.size()) {
+            if ((body.empty() && !PrepareCurlResponse(handle, body)) || Z_STRLEN_P(chunk) > maxBodyBytes - body.size()) {
                 event.activeCurlHandle = nullptr;
             } else {
                 body.append(Z_STRVAL_P(chunk), Z_STRLEN_P(chunk));
