@@ -202,6 +202,10 @@ def mock_get_config_fetch_count():
 def mock_get_stream_connections():
     return gzip_response({"stream_connections": stream_connection_count})
 
+@app.route('/tests/v1/responses', methods=['POST'])
+def mock_ai_response():
+    return jsonify(model="test-model", usage={"input_tokens": 10, "output_tokens": 5})
+
 @app.route('/tests/simple', methods=['GET'])
 def mock_tests_simple():
     time.sleep(1)

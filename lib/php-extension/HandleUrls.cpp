@@ -42,6 +42,25 @@ AIKIDO_HANDLER_FUNCTION(handle_pre_curl_exec) {
     eventCacheStack.Top().moduleName = "curl";
 }
 
+static void CaptureCurlResponse(zval* handle, const std::string& url, const std::string& status, zval* result) {
+    if (EG(exception)) return;
+    if (Z_TYPE_P(result) != IS_STRING) return;
+    if (status.size() != 3 || status[0] != '2') return;
+
+    // PHP's cURL extension can use a newer libcurl than the headers used to build Zen.
+    auto* method = zend_get_constant_str(ZEND_STRL("CURLINFO_EFFECTIVE_METHOD"));
+    if (!method || Z_TYPE_P(method) != IS_LONG) return;
+    if (CallPhpFunctionCurlGetInfo(handle, Z_LVAL_P(method)) != "POST") return;
+
+    auto type = ToLowercase(CallPhpFunctionCurlGetInfo(handle, CURLINFO_CONTENT_TYPE));
+    type = type.substr(0, type.find(';'));
+    const bool jsonSuffix = type.size() >= 5 && type.compare(type.size() - 5, 5, "+json") == 0;
+    if (type != "application/json" && !jsonSuffix) return;
+
+    GoString body{Z_STRVAL_P(result), static_cast<ptrdiff_t>(Z_STRLEN_P(result))};
+    AIKIDO_GLOBAL(requestProcessorInstance).CaptureAIResponse(url, body);
+}
+
 AIKIDO_HANDLER_FUNCTION(handle_post_curl_exec) {
     zval *curlHandle = NULL;
 
@@ -58,7 +77,6 @@ AIKIDO_HANDLER_FUNCTION(handle_post_curl_exec) {
 
     auto& eventCacheStack = AIKIDO_GLOBAL(eventCacheStack);
     auto& requestCache = AIKIDO_GLOBAL(requestCache);
-    eventId = EVENT_POST_OUTGOING_REQUEST;
     eventCacheStack.Top().moduleName = "curl";
     eventCacheStack.Top().outgoingRequestEffectiveUrl = CallPhpFunctionCurlGetInfo(curlHandle, CURLINFO_EFFECTIVE_URL);
     eventCacheStack.Top().outgoingRequestEffectiveUrlPort = CallPhpFunctionCurlGetInfo(curlHandle, CURLINFO_PRIMARY_PORT);
@@ -78,5 +96,10 @@ AIKIDO_HANDLER_FUNCTION(handle_post_curl_exec) {
         requestCache.outgoingRequestUrl = "";
         requestCache.outgoingRequestRedirectUrl = "";
     }
-    
+
+    // Run the destination checks before reporting usage from the response.
+    EVENT_ID outgoingEvent = EVENT_POST_OUTGOING_REQUEST;
+    if (aikido_process_event(outgoingEvent, sink) == CONTINUE) {
+        CaptureCurlResponse(curlHandle, eventCacheStack.Top().outgoingRequestEffectiveUrl, outgoingRequestResponseCode, return_value);
+    }
 }

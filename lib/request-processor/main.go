@@ -3,6 +3,7 @@ package main
 //#include "../API.h"
 import "C"
 import (
+	"main/ai"
 	. "main/aikido_types"
 	"main/config"
 	"main/context"
@@ -129,6 +130,26 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	}
 
 	return context.Init(instancePtr, GoContextCallback)
+}
+
+//export RequestProcessorCaptureAIResponse
+func RequestProcessorCaptureAIResponse(instancePtr unsafe.Pointer, url, body string) {
+	inst := instance.GetInstance(instancePtr)
+	if inst == nil || inst.GetCurrentServer() == nil {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Warn(inst, "Recovered from panic:", r)
+		}
+	}()
+
+	kind, usage := ai.ClassifyURL(url)
+	if call := ai.ParseResponse(kind, usage, body); call != nil {
+		call.Token = inst.GetCurrentToken()
+		call.ServerPid = context.GetServerPID()
+		go grpc.OnAIUsage(call)
+	}
 }
 
 //export RequestProcessorSetUser

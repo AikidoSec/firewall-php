@@ -53,6 +53,7 @@ bool RequestProcessor::Init() {
     this->requestProcessorContextInitFn = (RequestProcessorContextInitFn)dlsym(libHandle, "RequestProcessorContextInit");
     this->requestProcessorConfigUpdateFn = (RequestProcessorConfigUpdateFn)dlsym(libHandle, "RequestProcessorConfigUpdate");
     this->requestProcessorSetUserFn = (RequestProcessorSetUserFn)dlsym(libHandle, "RequestProcessorSetUser");
+    this->captureAIResponseFn = (CaptureAIResponseFn)dlsym(libHandle, "RequestProcessorCaptureAIResponse");
     this->requestProcessorOnEventFn = (RequestProcessorOnEventFn)dlsym(libHandle, "RequestProcessorOnEvent");
     this->requestProcessorGetBlockingModeFn = (RequestProcessorGetBlockingModeFn)dlsym(libHandle, "RequestProcessorGetBlockingMode");
     this->requestProcessorReportStatsFn = (RequestProcessorReportStats)dlsym(libHandle, "RequestProcessorReportStats");
@@ -151,6 +152,12 @@ bool RequestProcessorInstance::SendEvent(EVENT_ID eventId, std::string& output) 
     output = charPtr;
     free(charPtr);
     return true;
+}
+
+void RequestProcessorInstance::CaptureAIResponse(const std::string& url, GoString body) {
+    if (requestInitialized && requestProcessor.captureAIResponseFn && requestProcessorInstance) {
+        requestProcessor.captureAIResponseFn(requestProcessorInstance, GoCreateString(url), body);
+    }
 }
 
 bool RequestProcessorInstance::SetUser(const std::string& id, const std::string& username) {
