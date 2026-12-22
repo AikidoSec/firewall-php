@@ -17,10 +17,6 @@ ACTION_STATUS aikido_process_event(EVENT_ID& eventId, std::string& sink) {
         statsMap[sink].IncrementAttacksDetected();
     }
 
-    if (!requestProcessorInstance.IsBlockingEnabled()) {
-        return CONTINUE;
-    }
-
     ACTION_STATUS action_status = action.Execute(outputEvent);
     if (action_status == BLOCK) {
         statsMap[sink].IncrementAttacksBlocked();
