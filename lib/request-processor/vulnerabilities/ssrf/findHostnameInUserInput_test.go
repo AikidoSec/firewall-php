@@ -1,6 +1,7 @@
 package ssrf
 
 import (
+	"main/helpers"
 	"testing"
 )
 
@@ -41,13 +42,19 @@ func TestFindHostnameInUserInput(t *testing.T) {
 		{"http://localhost:8080", "localhost", 0, true},
 		{"http://localhost:8080", "localhost", 4321, false},
 		{"https://example.com", "example.com", 443, true},
+		{"example.org/path", "example.org", 80, true},
+		{"example.org/path", "example.org", 443, true},
+		{"example.org/path", "example.org", 8443, false},
+		{"example.org:8443/path", "example.org", 8443, true},
+		{"example.org:80/path", "example.org", 443, false},
 		{"https://example.com", "google.com", 443, false},
 		{"http://wikipedia.com", "wikipedia.com", 80, true},
 		{"http://aikido.dev:9090/", "aikido.dev", 9090, true},
 	}
 
 	for _, test := range tests {
-		result := findHostnameInUserInput(test.userInput, test.hostname, test.port)
+		host := helpers.TryParseURL("http://" + test.hostname)
+		result := host != nil && findHostnameInUserInput(test.userInput, host.Hostname(), test.port)
 		if result != test.expected {
 			t.Errorf("For input '%s' and hostname '%s' with port %d, expected %v but got %v",
 				test.userInput, test.hostname, test.port, test.expected, result)
