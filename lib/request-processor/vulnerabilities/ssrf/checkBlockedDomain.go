@@ -4,6 +4,8 @@ import (
 	. "main/aikido_types"
 	"main/helpers"
 	"main/instance"
+	"net"
+	"strings"
 )
 
 // IsBlockedOutboundDomain checks if an outbound request to a hostname should be blocked
@@ -17,19 +19,32 @@ func IsBlockedOutboundDomain(instance *instance.RequestProcessorInstance, hostna
 		return false
 	}
 
-	// Normalize the hostname (handles Punycode/IDN, invisible chars, case)
-	normalizedHostname := helpers.NormalizeHostname(hostname)
-
 	server.CloudConfigMutex.Lock()
-	defer server.CloudConfigMutex.Unlock()
+	domains := server.CloudConfig.OutboundDomains
+	blockNew := server.CloudConfig.BlockNewOutgoingRequests
+	server.CloudConfigMutex.Unlock()
 
-	// Check if hostname is in the outbound domains list
-	block, found := server.CloudConfig.OutboundDomains[normalizedHostname]
-	if !found {
-		// If hostname is not in the list and blockNewOutgoingRequests is enabled, block it
-		return server.CloudConfig.BlockNewOutgoingRequests
+	if len(domains) == 0 {
+		return blockNew
+	}
+	host := helpers.NormalizeHostname(hostname)
+	if block, found := domains[host]; found {
+		return block
+	}
+	if net.ParseIP(host) != nil || strings.Contains(host, "..") {
+		return blockNew
 	}
 
-	// if it is found, return the block value
-	return block
+	// Try the most specific wildcard first. DNS names have at most 127 labels.
+	for range 126 {
+		label, suffix, ok := strings.Cut(host, ".")
+		if !ok || label == "" || !strings.Contains(suffix, ".") {
+			break
+		}
+		if block, found := domains["*."+suffix]; found {
+			return block
+		}
+		host = suffix
+	}
+	return blockNew
 }
