@@ -88,9 +88,10 @@ type AgentInfo struct {
 }
 
 type Started struct {
-	Type  string    `json:"type"`
-	Agent AgentInfo `json:"agent"`
-	Time  int64     `json:"time"`
+	Type              string    `json:"type"`
+	Agent             AgentInfo `json:"agent"`
+	Time              int64     `json:"time"`
+	SupportedFeatures []string  `json:"supportedFeatures"`
 }
 
 type Heartbeat struct {
