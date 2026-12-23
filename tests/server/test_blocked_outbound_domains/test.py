@@ -13,7 +13,7 @@ Tests the outbound domain blocking feature:
 6. Tests that new/unknown domains are blocked when blockNewOutgoingRequests is true
 7. Tests that new domains are allowed when blockNewOutgoingRequests is false
 8. Tests that explicitly blocked domains are still blocked when blockNewOutgoingRequests is false
-9. Tests that detection mode (block: false) doesn't block
+9. Tests that detection mode enforces outbound domain rules
 10. Tests case-insensitive hostname matching
 11. Tests Punycode/IDN bypass prevention (Unicode domain blocked, Punycode request)
 12. Tests reverse Punycode bypass prevention (Punycode domain blocked, Unicode request)
@@ -70,10 +70,13 @@ def test_blocked_domain_still_blocked_when_flag_disabled():
     assert_response_code_is(response, 500)
     assert_response_body_contains(response, "Aikido firewall has blocked an outbound connection")
    
-def test_detection_mode():
-    """Test that detection mode (block: false) detects but doesn't block"""
-    
-    response = php_server_post("/testDetection", {"url": "http://evil.example.com"})
+def test_domain_rules_in_detection_mode():
+    for hostname in ("evil.example.com", "another-unknown.example.com"):
+        response = php_server_post("/testDetection", {"url": f"http://{hostname}"})
+        assert_response_code_is(response, 500)
+        assert_response_body_contains(response, "Aikido firewall has blocked an outbound connection")
+
+    response = php_server_post("/testDetection", {"url": "http://safe.example.com"})
     assert_response_code_is(response, 200)
 
 def test_case_insensitive_matching():
@@ -146,7 +149,7 @@ def run_test():
     test_new_domain_allowed_when_flag_disabled()
     test_blocked_domain_still_blocked_when_flag_disabled()
     apply_config("config_no_blocking.json")
-    test_detection_mode()
+    test_domain_rules_in_detection_mode()
 
     
 if __name__ == "__main__":
