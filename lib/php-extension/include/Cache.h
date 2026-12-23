@@ -38,6 +38,8 @@ class EventCache {
     std::string outgoingRequestPort;
     std::string outgoingRequestResolvedIp;
     std::string outgoingRequestEffectiveUrlPort;
+    std::string curlResponseBody;
+    zend_object* activeCurlHandle = nullptr;
 
     std::string sqlQuery;
     std::string sqlDialect;
