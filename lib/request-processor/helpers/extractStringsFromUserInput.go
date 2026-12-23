@@ -84,13 +84,16 @@ func collectScalarString(str, path string, depth int, results map[string]string)
 }
 
 func ExtractResourceOrOriginal(filePath string) string {
-	for len(filePath) >= len("php://filter/") && strings.EqualFold(filePath[:len("php://filter/")], "php://filter/") {
+	const prefix = "php://filter/"
+	const marker = "/resource="
+
+	for len(filePath) >= len(prefix) && strings.EqualFold(filePath[:len(prefix)], prefix) {
 		// https://github.com/php/php-src/blob/8b61c49987750b74bee19838c7f7c9fbbf53aace/ext/standard/php_fopen_wrapper.c#L348
-		index := strings.Index(filePath, "/resource=")
+		index := strings.Index(filePath, marker)
 		if index == -1 {
 			break
 		}
-		filePath = filePath[index+len("/resource="):]
+		filePath = filePath[index+len(marker):]
 	}
 	return filePath
 }
