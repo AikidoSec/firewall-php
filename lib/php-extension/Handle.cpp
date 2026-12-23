@@ -84,12 +84,14 @@ ZEND_NAMED_FUNCTION(aikido_generic_handler) {
             return;
         }
 
-        if (IsAikidoDisabledOrBypassed() || AIKIDO_GLOBAL(phpLifecycle).IsRequestHandledInMainPid()) {
+        if (IsAikidoDisabledOrBypassed() || IsInspectionDisabled() || AIKIDO_GLOBAL(phpLifecycle).IsRequestHandledInMainPid()) {
             if (original_handler) {
                 original_handler(INTERNAL_FUNCTION_PARAM_PASSTHRU);
             }
             if (AIKIDO_GLOBAL(disable) == true) {
                 AIKIDO_LOG_INFO("Aikido generic handler finished earlier because AIKIDO_DISABLE is set to 1!\n");
+            } else if (IsInspectionDisabled()) {
+                AIKIDO_LOG_DEBUG("Aikido generic handler finished earlier because of without_inspection()!\n");
             } else {
                 AIKIDO_LOG_INFO("Aikido generic handler finished earlier because IP is bypassed!\n");
             }

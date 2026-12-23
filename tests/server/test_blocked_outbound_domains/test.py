@@ -18,6 +18,7 @@ Tests the outbound domain blocking feature:
 11. Tests Punycode/IDN bypass prevention (Unicode domain blocked, Punycode request)
 12. Tests reverse Punycode bypass prevention (Punycode domain blocked, Unicode request)
 13. Tests URL percent-encoding bypass prevention
+14. Tests that without_inspection skips outbound domain blocking
 '''
 
 def test_explicitly_blocked_domain():
@@ -46,6 +47,11 @@ def test_force_protection_off():
     assert_response_code_is(response, 500)
     assert_response_body_contains(response, "Aikido firewall has blocked an outbound connection")
 
+
+def test_without_inspection():
+    """Test that without_inspection skips outbound domain blocking"""
+    response = php_server_post("/testDetection", {"url": "http://evil.example.com/test", "withoutInspection": True})
+    assert_response_code_is(response, 200)
 
 def test_allowed_domain_with_block_new():
     """Test that allowed domains can be accessed when blockNewOutgoingRequests is true"""
@@ -135,6 +141,7 @@ def test_url_percent_encoding_bypass():
 def run_test():
     test_explicitly_blocked_domain()
     test_force_protection_off()
+    test_without_inspection()
     test_allowed_domain_with_block_new()
     test_new_domain_blocked_when_flag_enabled()
     test_case_insensitive_matching()

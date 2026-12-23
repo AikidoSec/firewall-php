@@ -12,7 +12,13 @@ if (isset($data['url'])) {
         $ch = curl_init($data['url']);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-        $result = curl_exec($ch);
+        if (!empty($data['withoutInspection'])) {
+            $result = \aikido\without_inspection(function () use ($ch) {
+                return curl_exec($ch);
+            });
+        } else {
+            $result = curl_exec($ch);
+        }
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         
