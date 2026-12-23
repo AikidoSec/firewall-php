@@ -54,6 +54,7 @@ using json = nlohmann::json;
 #include "Handle.h"
 #include "HandleUsers.h"
 #include "HandleTrack.h"
+#include "HandleWithoutInspection.h"
 #include "HandleSetToken.h"
 #include "HandleRegisterParamMatcher.h"
 #include "HandleWorkerLifecycle.h"

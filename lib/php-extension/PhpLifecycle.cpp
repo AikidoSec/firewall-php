@@ -58,6 +58,7 @@ void PhpLifecycle::RequestInit() {
     AIKIDO_GLOBAL(checkedShouldBlockRequest) = false;
     AIKIDO_GLOBAL(checkedWhitelistRequest) = false;
     AIKIDO_GLOBAL(isIpBypassed) = false;
+    AIKIDO_GLOBAL(withoutInspectionDepth) = 0;
     InitIpBypassCheck();
 }
 
