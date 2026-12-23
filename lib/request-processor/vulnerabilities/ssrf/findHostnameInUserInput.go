@@ -11,19 +11,18 @@ func findHostnameInUserInput(userInput string, hostname string, port uint32) boo
 		return false
 	}
 
-	hostnameURL := helpers.TryParseURL("http://" + hostname)
-	if hostnameURL == nil {
-		return false
-	}
-
 	userInput = helpers.ExtractResourceOrOriginal(userInput)
-	variants := []string{userInput, "http://" + userInput, "https://" + userInput}
+	scheme := "http://"
+	if port == 443 {
+		scheme = "https://"
+	}
+	variants := []string{userInput, scheme + userInput}
 
 	for _, variant := range variants {
 		userInputURL := helpers.TryParseURL(variant)
 		// https://datatracker.ietf.org/doc/html/rfc3986#section-3.2.2
 		// "The host subcomponent is case-insensitive."
-		if userInputURL != nil && strings.EqualFold(userInputURL.Hostname(), hostnameURL.Hostname()) {
+		if userInputURL != nil && strings.EqualFold(userInputURL.Hostname(), hostname) {
 			userPort := helpers.GetPortFromURL(userInputURL)
 
 			if port == 0 {
