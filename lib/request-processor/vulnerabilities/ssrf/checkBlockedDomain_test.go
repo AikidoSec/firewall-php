@@ -42,6 +42,35 @@ func setupTestServerForBlockedDomains(blockNewOutgoingRequests bool, outboundDom
 	}
 }
 
+func TestIsBlockedOutboundDomain_Wildcards(t *testing.T) {
+	inst, cleanup := setupTestServerForBlockedDomains(true, map[string]bool{
+		"*.example.com":            false,
+		"blocked.example.com":      true,
+		"*.internal.example.com":   true,
+		"api.internal.example.com": false,
+		"*.münchen.de":             false,
+		"*.com":                    false,
+		"*.0.1":                    false,
+	}, nil, "")
+	defer cleanup()
+
+	for host, wantBlocked := range map[string]bool{
+		"a.b.example.com":           false,
+		"BLOCKED.example.com.":      true,
+		"jobs.internal.example.com": true,
+		"api.internal.example.com":  false,
+		"api.xn--mnchen-3ya.de":     false,
+		"example.com":               true,
+		"otherexample.com":          true,
+		"api.example.com.other.org": true,
+		"127.0.0.1":                 true,
+	} {
+		if got := IsBlockedOutboundDomain(inst, host); got != wantBlocked {
+			t.Errorf("IsBlockedOutboundDomain(%q) = %t, want %t", host, got, wantBlocked)
+		}
+	}
+}
+
 func TestIsBlockedOutboundDomain_ExplicitlyBlockedDomain(t *testing.T) {
 	// Test that explicitly blocked domains are always blocked
 	outboundDomains := map[string]bool{

@@ -20,6 +20,7 @@ def run_test():
         "rate_limit_user_exclusions",
         "request_count_exclusions",
         "sidequest",
+        "wildcard_outbound_domains",
     ]
     
     heartbeat, = wait_for_reports(1, timeout=70)
