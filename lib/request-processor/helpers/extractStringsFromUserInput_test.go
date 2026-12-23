@@ -372,3 +372,25 @@ func TestExtractResourceOrOriginal(t *testing.T) {
 	})
 
 }
+
+func TestExtractResourceOrOriginalPreservesResourcePath(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"php://filter/resource=http://127.0.0.1/resource=https://example.com", "http://127.0.0.1/resource=https://example.com"},
+		{"php://filter/resource=php://filter/resource=http://127.0.0.1/resource=https://example.com", "http://127.0.0.1/resource=https://example.com"},
+		{"pHp://FiLtEr/resource=PHP://FILTER/resource=../files/resource=test.txt", "../files/resource=test.txt"},
+		{"php://filter/resource=php://filter/", "php://filter/"},
+		{"php://filter/resource=php://filter/RESOURCE=file.txt", "php://filter/RESOURCE=file.txt"},
+		{"http://127.0.0.1/resource=https://example.com", "http://127.0.0.1/resource=https://example.com"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.input, func(t *testing.T) {
+			if actual := ExtractResourceOrOriginal(test.input); actual != test.expected {
+				t.Errorf("expected %q, got %q", test.expected, actual)
+			}
+		})
+	}
+}

@@ -1,16 +1,15 @@
 #include "Includes.h"
 
 std::string get_resource_or_original_from_php_filter(const std::string& filenameStr) {
-    if (!StartsWith(filenameStr, "php://filter", false)) {
-        return filenameStr;
+    size_t offset = 0;
+    while (strncasecmp(filenameStr.c_str() + offset, "php://filter/", strlen("php://filter/")) == 0) {
+        size_t pos = filenameStr.find("/resource=", offset);
+        if (pos == std::string::npos) {
+            break;
+        }
+        offset = pos + strlen("/resource=");
     }
-
-    std::string phpResourceString = "/resource=";
-    size_t pos = filenameStr.rfind(phpResourceString);
-    if (pos != std::string::npos) {
-        return filenameStr.substr(pos + phpResourceString.length());
-    }
-    return filenameStr;
+    return filenameStr.substr(offset);
 }
 
 /* Helper for handle pre file path access */
