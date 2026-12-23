@@ -44,6 +44,9 @@ func TestFindHostnameInUserInput(t *testing.T) {
 		{"https://example.com", "google.com", 443, false},
 		{"http://wikipedia.com", "wikipedia.com", 80, true},
 		{"http://aikido.dev:9090/", "aikido.dev", 9090, true},
+		{"php://filter/resource=http://127.0.0.1:8081/resource=https://example.com", "127.0.0.1", 8081, true},
+		{"php://filter/resource=php://filter/resource=http://127.0.0.1:8081/resource=https://example.com", "127.0.0.1", 8081, true},
+		{"php://filter/resource=http://127.0.0.1:8081/resource=https://example.com", "example.com", 0, false},
 	}
 
 	for _, test := range tests {
