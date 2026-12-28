@@ -17,12 +17,18 @@ func CheckContextForSSRF(instance *instance.RequestProcessorInstance, hostname s
 		return nil
 	}
 
+	destination := helpers.TryParseURL("http://" + trimmedHostname)
+	if destination == nil {
+		return nil
+	}
+	host := destination.Hostname()
+
 	for _, source := range context.SOURCES {
 		mapss := source.CacheGet(instance)
 
 		for str, path := range mapss {
 			trimmedInputString := helpers.TrimInvisible(str)
-			if findHostnameInUserInput(trimmedInputString, trimmedHostname, port) {
+			if findHostnameInUserInput(trimmedInputString, host, port) {
 				interceptorResult := utils.InterceptorResult{
 					Operation:     operation,
 					Kind:          utils.Ssrf,
