@@ -164,13 +164,15 @@ std::string GetSqlDialectFromPdo(zend_object *pdo_object) {
 #endif
 
 bool StartsWith(const std::string& str, const std::string& prefix, bool caseSensitive) {
-    std::string strToCompare = str;
-    std::string prefixToCompare = prefix;
-    if (!caseSensitive) {
-        strToCompare = ToLowercase(str);
-        prefixToCompare = ToLowercase(prefix);
+    if (str.size() < prefix.size()) {
+        return false;
     }
-    return strToCompare.size() >= prefixToCompare.size() && strToCompare.compare(0, prefixToCompare.length(), prefixToCompare) == 0;
+    if (caseSensitive) {
+        return str.compare(0, prefix.size(), prefix) == 0;
+    }
+    return std::equal(prefix.begin(), prefix.end(), str.begin(), [](unsigned char a, unsigned char b) {
+        return std::tolower(a) == std::tolower(b);
+    });
 }
 
 json CallPhpFunctionParseUrl(const std::string& url) {
