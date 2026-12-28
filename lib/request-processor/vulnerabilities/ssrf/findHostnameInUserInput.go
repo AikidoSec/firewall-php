@@ -12,6 +12,9 @@ func findHostnameInUserInput(userInput string, hostname string, port uint32) boo
 	}
 
 	userInput = helpers.ExtractResourceOrOriginal(userInput)
+
+	// One scheme is enough because it only supplies the default port (80 or 443).
+	// Any other port must be explicit in the input.
 	scheme := "http://"
 	if port == 443 {
 		scheme = "https://"
