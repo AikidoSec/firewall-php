@@ -106,20 +106,13 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
 	}
 
-	if context.GetContext(instance).WorkerBlockingChecked == server {
-		return ""
-	}
-	return checkIPAndUserAgent(instance)
-}
-
-func OnWorkerBlocking(instance *instance.RequestProcessorInstance) string {
-	context.GetContext(instance).WorkerBlockingChecked = instance.GetCurrentServer()
 	return checkIPAndUserAgent(instance)
 }
 
 func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
 	server := instance.GetCurrentServer()
-	if server == nil {
+	ctx := context.GetContext(instance)
+	if server == nil || ctx.IPAndUserAgentCheckedFor == server {
 		return ""
 	}
 	ip := context.GetIp(instance)
@@ -170,6 +163,7 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
 			"You are not allowed to access this resource because you have been identified as a bot.")
 	}
 
+	ctx.IPAndUserAgentCheckedFor = server
 	return ""
 }
 
