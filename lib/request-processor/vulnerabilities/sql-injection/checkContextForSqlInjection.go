@@ -48,13 +48,9 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	return nil
 }
 
-func isSQLCandidate(raw string) bool {
+func isSQLCandidate(input string) bool {
 	// Let the per-query length check reject large inputs without scanning their contents.
-	if len(raw) > maxSQLCandidateScanLength {
-		return true
-	}
-	input := helpers.TrimInvisible(raw)
-	return len(input) > 1 && !isASCIIIdentifier(input)
+	return len(input) > maxSQLCandidateScanLength || !isASCIIIdentifier(input)
 }
 
 func isASCIIIdentifier(input string) bool {

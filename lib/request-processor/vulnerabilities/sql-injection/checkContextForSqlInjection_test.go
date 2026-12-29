@@ -1,6 +1,7 @@
 package sql_injection
 
 import (
+	"main/helpers"
 	"strings"
 	"testing"
 )
@@ -10,9 +11,8 @@ func TestIsSQLCandidate(t *testing.T) {
 		input string
 		want  bool
 	}{
-		{"", false},
-		{" ' ", false},
-		{"\tUser_ID42 ", false},
+		{"User_ID42", false},
+		{"\tUser_ID42 ", true},
 		{"O'Reilly", true},
 		{"café", true},
 		{strings.Repeat("a", maxSQLCandidateScanLength), false},
@@ -20,6 +20,15 @@ func TestIsSQLCandidate(t *testing.T) {
 	} {
 		if got := isSQLCandidate(tt.input); got != tt.want {
 			t.Errorf("isSQLCandidate(%q) = %v, want %v", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestSQLCheckSkipsTrimmedInputs(t *testing.T) {
+	const query = "select 'user_id42'"
+	for _, raw := range []string{"", " ' ", "\tUser_ID42 "} {
+		if isSQLCandidate(raw) && !skipSQLCheck(query, helpers.TrimInvisible(raw), len(query)) {
+			t.Errorf("expected to skip %q", raw)
 		}
 	}
 }
