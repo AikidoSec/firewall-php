@@ -51,6 +51,7 @@ func TestIsBlockedOutboundDomain_Wildcards(t *testing.T) {
 		"*.münchen.de":             false,
 		"*.com":                    false,
 		"*.0.1":                    false,
+		"10.0.0.1":                 true,
 	}, nil, "")
 	defer cleanup()
 
@@ -63,7 +64,8 @@ func TestIsBlockedOutboundDomain_Wildcards(t *testing.T) {
 		"example.com":               true,
 		"otherexample.com":          true,
 		"api.example.com.other.org": true,
-		"127.0.0.1":                 true,
+		"127.0.0.1":                 false,
+		"10.0.0.1":                  true,
 	} {
 		if got := IsBlockedOutboundDomain(inst, host); got != wantBlocked {
 			t.Errorf("IsBlockedOutboundDomain(%q) = %t, want %t", host, got, wantBlocked)

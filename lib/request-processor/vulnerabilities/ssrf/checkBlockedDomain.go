@@ -4,7 +4,6 @@ import (
 	. "main/aikido_types"
 	"main/helpers"
 	"main/instance"
-	"net"
 	"strings"
 )
 
@@ -31,7 +30,7 @@ func IsBlockedOutboundDomain(instance *instance.RequestProcessorInstance, hostna
 	if block, found := domains[host]; found {
 		return block
 	}
-	if net.ParseIP(host) != nil || strings.Contains(host, "..") {
+	if strings.Contains(host, "..") {
 		return blockNew
 	}
 
