@@ -6,9 +6,7 @@ $handler = function () use (&$requests) {
     try {
         if ($_SERVER['REQUEST_URI'] === '/posts/aikido-123') {
             \aikido\register_param_matcher("tenant", "aikido-{digits}");
-        }
-        if ($_SERVER['REQUEST_URI'] === '/switch') {
-            \aikido\set_token("worker-autoblock-b");
+            \aikido\should_block_request();
         }
         echo ++$requests;
     } finally {

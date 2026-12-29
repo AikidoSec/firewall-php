@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"main/context"
 	"main/instance"
+	"main/log"
 	"main/utils"
 )
 
@@ -17,12 +18,20 @@ func OnRegisterParamMatcherEvent(instance *instance.RequestProcessorInstance) st
 		return utils.GetMessageAction(fmt.Sprintf("Invalid param name: %s. Param names must match [a-zA-Z_]+", param))
 	}
 
-	routeChanged, err := context.RegisterParamMatcher(instance, param, regex)
+	server := instance.GetCurrentServer()
+	if server == nil {
+		return ""
+	}
+
+	if _, exists := server.ParamMatchers[param]; exists {
+		return ""
+	}
+
+	regexCompiled, err := utils.CompileCustomPattern(regex)
 	if err != nil {
 		return utils.GetMessageAction(fmt.Sprintf("Error compiling param matcher %s -> regex \"%s\": %s", param, regex, err.Error()))
 	}
-	if routeChanged {
-		return blockDisallowedEndpointIP(instance)
-	}
+	server.ParamMatchers[param] = regexCompiled
+	log.Infof(instance, "Registered param matcher %s -> %s", param, regex)
 	return ""
 }

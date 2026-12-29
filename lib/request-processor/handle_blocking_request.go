@@ -83,16 +83,6 @@ func OnGetBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	return autoBlockingStatus
 }
 
-func blockDisallowedEndpointIP(instance *instance.RequestProcessorInstance) string {
-	if context.GetEndpointIpAllowed(instance) == utils.NotFound {
-		ip := context.GetIp(instance)
-		log.Infof(instance, "IP \"%s\" is not allowed to access this endpoint!", ip)
-		return GetAction("exit", "blocked", "ip", "not allowed by config to access this endpoint", ip, 403, 0,
-			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
-	}
-	return ""
-}
-
 func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	log.Debugf(instance, "OnGetAutoBlockingStatus called!")
 
@@ -107,12 +97,33 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 	}
 
 	ip := context.GetIp(instance)
-	userAgent := context.GetUserAgent(instance)
 
-	if block := blockDisallowedEndpointIP(instance); block != "" {
-		return block
+	// If there is a config for the endpoint and the IP is not in the list of allowed IPs, block the request
+	endpointIpAllowedStatus := context.GetEndpointIpAllowed(instance)
+	if endpointIpAllowedStatus != utils.NoConfig && endpointIpAllowedStatus == utils.NotFound {
+		log.Infof(instance, "IP \"%s\" is not allowed to access this endpoint!", ip)
+		return GetAction("exit", "blocked", "ip", "not allowed by config to access this endpoint", ip, 403, 0,
+			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
 	}
 
+	if context.GetContext(instance).WorkerBlockingChecked == server {
+		return ""
+	}
+	return checkIPAndUserAgent(instance)
+}
+
+func OnWorkerBlocking(instance *instance.RequestProcessorInstance) string {
+	context.GetContext(instance).WorkerBlockingChecked = instance.GetCurrentServer()
+	return checkIPAndUserAgent(instance)
+}
+
+func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
+	server := instance.GetCurrentServer()
+	if server == nil {
+		return ""
+	}
+	ip := context.GetIp(instance)
+	userAgent := context.GetUserAgent(instance)
 	if context.IsIpBypassed(instance) {
 		log.Infof(instance, "IP \"%s\" is bypassed! Skipping additional checks...", ip)
 		return ""

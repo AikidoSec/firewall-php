@@ -27,13 +27,6 @@ def run_test():
     allowed = php_server_get("/posts/aikido-123", headers={"X-Forwarded-For": "8.8.8.8"})
     assert_response_code_is(allowed, 200)
 
-    headers = {"X-Forwarded-For": "9.9.9.9"}
-    assert_response_code_is(php_server_get("/", headers=headers), 200)
-    switched = php_server_get("/switch", headers=headers)
-    assert_response_code_is(switched, 403)
-    assert_response_body_contains(switched, "site B policy")
-    assert_response_code_is(php_server_get("/", headers=headers), 200)
-
 
 if __name__ == "__main__":
     load_test_args()

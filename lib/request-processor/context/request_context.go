@@ -23,7 +23,6 @@ type RequestContextData struct {
 	Method                        *string
 	Route                         *string
 	RouteParsed                   *string
-	paramMatcherCount             int
 	URL                           *string
 	StatusCode                    *int
 	IP                            *string
@@ -31,6 +30,7 @@ type RequestContextData struct {
 	RateLimitGroup                *string
 	ExactEndpointConfigs          *[]EndpointData
 	WildcardEndpointsConfigs      *[]EndpointData
+	WorkerBlockingChecked         *ServerData
 	IsIpBypassed                  *bool
 	IsEndpointConfigured          *bool
 	IsEndpointRateLimitingEnabled *bool

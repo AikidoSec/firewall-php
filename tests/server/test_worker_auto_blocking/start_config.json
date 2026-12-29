@@ -20,13 +20,6 @@
             "ips": ["76.54.32.21"]
         }
     ],
-    "listsByToken": {
-        "worker-autoblock-b": {
-            "blockedIPAddresses": [
-                {"key": "site-b", "description": "site B policy", "ips": ["9.9.9.9/32"]}
-            ]
-        }
-    },
     "blockedUserAgents": "Googlebot",
     "userAgentDetails": [
         {"key": "Googlebot", "pattern": "Googlebot"}

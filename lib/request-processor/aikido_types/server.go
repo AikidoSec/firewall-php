@@ -13,7 +13,6 @@ type ServerData struct {
 	Sidequest           *protos.SidequestConfig
 	CloudConfigMutex    sync.Mutex
 	MiddlewareInstalled bool
-	ParamMatchersMutex  sync.RWMutex
 	ParamMatchers       map[string]*regexp.Regexp
 }
 
