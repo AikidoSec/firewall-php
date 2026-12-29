@@ -77,6 +77,6 @@ func GetOrCreateServer(token string, aikidoConfig AikidoConfigData) *ServerData 
 }
 
 const (
-	Version    = "1.6.1"
+	Version    = "1.6.2"
 	SocketPath = "/run/aikido-" + Version + "/aikido-agent.sock"
 )
