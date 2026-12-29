@@ -83,6 +83,14 @@ func OnGetBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	return autoBlockingStatus
 }
 
+func OnWorkerSidequest(instance *instance.RequestProcessorInstance) string {
+	server := instance.GetCurrentServer()
+	if server == nil || !server.IsSidequestIP(context.GetIp(instance)) {
+		return ""
+	}
+	return OnGetAutoBlockingStatus(instance)
+}
+
 func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	log.Debugf(instance, "OnGetAutoBlockingStatus called!")
 
