@@ -145,7 +145,7 @@ bool RequestProcessorInstance::SendEvent(EVENT_ID eventId, std::string& output) 
         return true;
     }
 
-    if (eventId != EVENT_GET_AUTO_BLOCKING_STATUS && eventId != EVENT_WORKER_SIDEQUEST) {
+    if (eventId != EVENT_GET_AUTO_BLOCKING_STATUS) {
         AIKIDO_LOG_DEBUG("Got event reply: %s\n", charPtr);
     }
 
@@ -290,8 +290,12 @@ void RequestProcessorInstance::LoadConfig(const std::string& userProvidedToken) 
     AIKIDO_LOG_INFO("Reloading Aikido config...\n");
     // Attribute accumulated stats to the old site before selecting the new one.
     this->ReportStats();
+    AIKIDO_GLOBAL(checkedAutoBlock) = false;
     std::string initJson = GetInitData();
     requestProcessor.requestProcessorConfigUpdateFn(this->requestProcessorInstance, GoCreateString(initJson));
+    if (!userProvidedToken.empty() && AIKIDO_GLOBAL(isFrankenPhpWorkerMode)) {
+        ApplyAutoBlocking();
+    }
 }
 
 void RequestProcessorInstance::RequestShutdown() {

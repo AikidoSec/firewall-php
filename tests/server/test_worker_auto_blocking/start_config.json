@@ -1,0 +1,34 @@
+{
+    "success": true,
+    "serviceId": 1,
+    "heartbeatIntervalInMS": 600000,
+    "receivedAnyStats": true,
+    "block": true,
+    "endpoints": [
+        {
+            "method": "GET",
+            "route": "/posts/:tenant",
+            "allowedIPAddresses": ["8.8.8.8"],
+            "rateLimiting": {"enabled": false}
+        }
+    ],
+    "blockedIPAddresses": [
+        {
+            "key": "geoip/Russia;ru",
+            "source": "geoip",
+            "description": "geo restrictions",
+            "ips": ["76.54.32.21"]
+        }
+    ],
+    "listsByToken": {
+        "worker-autoblock-b": {
+            "blockedIPAddresses": [
+                {"key": "site-b", "description": "site B policy", "ips": ["9.9.9.9/32"]}
+            ]
+        }
+    },
+    "blockedUserAgents": "Googlebot",
+    "userAgentDetails": [
+        {"key": "Googlebot", "pattern": "Googlebot"}
+    ]
+}

@@ -102,7 +102,7 @@ def frankenphp_worker_create_script(test_dir, test_name):
     
     return worker_script_path
 
-def frankenphp_worker_create_site_block(test_data, worker_script_path):
+def frankenphp_worker_create_site_block(test_data, worker_script_path, worker_count):
     env_vars = f"        env DOCUMENT_ROOT \"{test_data['test_dir']}\"\n"
     for key, value in test_data["env"].items():
         env_vars += f"        env {key} {json.dumps(value)}\n"
@@ -112,7 +112,7 @@ def frankenphp_worker_create_site_block(test_data, worker_script_path):
         worker_dir=os.path.dirname(worker_script_path),
         worker_script=worker_script_path,
         env_vars=env_vars,
-        num_workers=num_workers
+        num_workers=worker_count
     )
 
 def frankenphp_worker_init(tests_dir):
@@ -124,9 +124,13 @@ def frankenphp_worker_init(tests_dir):
     create_folder(worker_scripts_dir)
 
 def frankenphp_worker_process_test(test_data):
-    test_name = test_data["test_name"]
-    worker_script_path = frankenphp_worker_create_script(test_data["test_dir"], test_name)
-    test_data["site_block"] = frankenphp_worker_create_site_block(test_data, worker_script_path)
+    worker_script_path = os.path.join(test_data["test_dir"], "worker", "index.php")
+    if os.path.isfile(worker_script_path):
+        worker_count = 1
+    else:
+        worker_script_path = frankenphp_worker_create_script(test_data["test_dir"], test_data["test_name"])
+        worker_count = num_workers
+    test_data["site_block"] = frankenphp_worker_create_site_block(test_data, worker_script_path, worker_count)
     return test_data
 
 def frankenphp_worker_pre_tests(tests_data):

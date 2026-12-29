@@ -83,7 +83,7 @@ ZEND_FUNCTION(should_block_request) {
     }
 }
 
-ZEND_FUNCTION(auto_block_request) {
+void ApplyAutoBlocking() {
     if (AIKIDO_GLOBAL(sapi_name) == "cli") {
         AIKIDO_LOG_DEBUG("auto_block_request called in CLI mode! Skipping...\n");
         return;
@@ -94,6 +94,10 @@ ZEND_FUNCTION(auto_block_request) {
     }
 
     CheckBlocking(EVENT_GET_AUTO_BLOCKING_STATUS, AIKIDO_GLOBAL(checkedAutoBlock));
+}
+
+ZEND_FUNCTION(auto_block_request) {
+    ApplyAutoBlocking();
 }
 
 ZEND_FUNCTION(should_whitelist_request) {

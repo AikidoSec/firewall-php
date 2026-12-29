@@ -83,12 +83,14 @@ func OnGetBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	return autoBlockingStatus
 }
 
-func OnWorkerSidequest(instance *instance.RequestProcessorInstance) string {
-	server := instance.GetCurrentServer()
-	if server == nil || !server.IsSidequestIP(context.GetIp(instance)) {
-		return ""
+func blockDisallowedEndpointIP(instance *instance.RequestProcessorInstance) string {
+	if context.GetEndpointIpAllowed(instance) == utils.NotFound {
+		ip := context.GetIp(instance)
+		log.Infof(instance, "IP \"%s\" is not allowed to access this endpoint!", ip)
+		return GetAction("exit", "blocked", "ip", "not allowed by config to access this endpoint", ip, 403, 0,
+			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
 	}
-	return OnGetAutoBlockingStatus(instance)
+	return ""
 }
 
 func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string {
@@ -107,12 +109,8 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 	ip := context.GetIp(instance)
 	userAgent := context.GetUserAgent(instance)
 
-	// If there is a config for the endpoint and the IP is not in the list of allowed IPs, block the request
-	endpointIpAllowedStatus := context.GetEndpointIpAllowed(instance)
-	if endpointIpAllowedStatus != utils.NoConfig && endpointIpAllowedStatus == utils.NotFound {
-		log.Infof(instance, "IP \"%s\" is not allowed to access this endpoint!", ip)
-		return GetAction("exit", "blocked", "ip", "not allowed by config to access this endpoint", ip, 403, 0,
-			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
+	if block := blockDisallowedEndpointIP(instance); block != "" {
+		return block
 	}
 
 	if context.IsIpBypassed(instance) {

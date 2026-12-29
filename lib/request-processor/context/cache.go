@@ -138,9 +138,63 @@ func ContextSetRoute(instance *instance.RequestProcessorInstance) {
 }
 
 func ContextSetParsedRoute(instance *instance.RequestProcessorInstance) {
-	parsedRoute := utils.BuildRouteFromURL(instance, GetRoute(instance))
 	c := GetContext(instance)
+	if c.RouteParsed != nil {
+		return
+	}
+	route := GetRoute(instance)
+	if server := instance.GetCurrentServer(); server != nil {
+		server.ParamMatchersMutex.RLock()
+		defer server.ParamMatchersMutex.RUnlock()
+		c.paramMatcherCount = len(server.ParamMatchers)
+	}
+	parsedRoute := utils.BuildRouteFromURL(instance, route)
 	c.RouteParsed = &parsedRoute
+}
+
+func RegisterParamMatcher(instance *instance.RequestProcessorInstance, param, regex string) (bool, error) {
+	server := instance.GetCurrentServer()
+	if server == nil {
+		return false, nil
+	}
+
+	server.ParamMatchersMutex.Lock()
+	defer server.ParamMatchersMutex.Unlock()
+	if _, exists := server.ParamMatchers[param]; !exists {
+		compiled, err := utils.CompileCustomPattern(regex)
+		if err != nil {
+			return false, err
+		}
+		server.ParamMatchers[param] = compiled
+		log.Infof(instance, "Registered param matcher %s -> %s", param, regex)
+	}
+
+	c := GetContext(instance)
+	// Another worker can register this matcher after we parse the route.
+	// Matchers are only added, so the count tells us if the cached route can be stale.
+	if c.RouteParsed == nil || c.paramMatcherCount == len(server.ParamMatchers) {
+		return false, nil
+	}
+
+	c.paramMatcherCount = len(server.ParamMatchers)
+	route := utils.BuildRouteFromURL(instance, GetRoute(instance))
+	if route == *c.RouteParsed {
+		return false, nil
+	}
+
+	c.ResetRoute()
+	c.RouteParsed = &route
+	return true, nil
+}
+
+func (c *RequestContextData) ResetRoute() {
+	c.RouteParsed = nil
+	c.ExactEndpointConfigs = nil
+	c.WildcardEndpointsConfigs = nil
+	c.IsEndpointConfigured = nil
+	c.IsEndpointRateLimitingEnabled = nil
+	c.IsEndpointProtectionTurnedOff = nil
+	c.IsEndpointIpAllowed = nil
 }
 
 func ContextSetMethod(instance *instance.RequestProcessorInstance) {
