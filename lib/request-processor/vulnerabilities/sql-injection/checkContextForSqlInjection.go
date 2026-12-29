@@ -10,10 +10,9 @@ import (
 	"strings"
 )
 
-var (
-	isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
-	isAllDigits    = regexp.MustCompile(`^\d+$`).MatchString
-)
+const maxSQLCandidateScanLength = 1024
+
+var isAllDigits = regexp.MustCompile(`^\d+$`).MatchString
 
 /**
  * This function goes over all the different input types in the context and checks
@@ -25,7 +24,7 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
 	for _, source := range context.SOURCES {
-		for str, path := range source.CacheGet(instance) {
+		for _, str := range source.InputCandidates(instance, utils.Sql_injection, isSQLCandidate) {
 			input := helpers.TrimInvisible(str)
 			if skipSQLCheck(lowerQuery, input, len(trimmedSql)) {
 				continue
@@ -36,7 +35,7 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 					Operation:     operation,
 					Kind:          utils.Sql_injection,
 					Source:        source.Name,
-					PathToPayload: path,
+					PathToPayload: source.CacheGet(instance)[str],
 					Metadata: map[string]string{
 						"sql":     sql,
 						"dialect": dialect,
@@ -49,6 +48,25 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	return nil
 }
 
+func isSQLCandidate(raw string) bool {
+	// Let the per-query length check reject large inputs without scanning their contents.
+	if len(raw) > maxSQLCandidateScanLength {
+		return true
+	}
+	input := helpers.TrimInvisible(raw)
+	return len(input) > 1 && !isASCIIIdentifier(input)
+}
+
+func isASCIIIdentifier(input string) bool {
+	for i := 0; i < len(input); i++ {
+		c := input[i]
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' {
+			return false
+		}
+	}
+	return len(input) > 0
+}
+
 func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 	if len(input) <= 1 || len(input) > queryLength {
 		return true
@@ -59,7 +77,7 @@ func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 		return true
 	}
 
-	if isAlphanumeric(lowerInput) {
+	if isASCIIIdentifier(lowerInput) {
 		return true
 	}
 
