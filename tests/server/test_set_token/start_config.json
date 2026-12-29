@@ -5,5 +5,10 @@
     "endpoints": [],
     "blockedUserIds": [],
     "allowedIPAddresses": [],
+    "listsByToken": {
+        "site-b-test-token": {
+            "blockedIPAddresses": [{"key": "site-b", "description": "site B policy", "ips": ["9.9.9.9/32"]}]
+        }
+    },
     "receivedAnyStats": false
 }

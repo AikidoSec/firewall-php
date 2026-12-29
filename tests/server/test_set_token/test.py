@@ -24,6 +24,11 @@ def run_test():
 
     token = mock_server_get_token()
     assert token == "my-test-token", "Token is %s, should be my-test-token" % token
+
+    headers = {"X-Forwarded-For": "9.9.9.9"}
+    for query, status in [("", 200), ("?switch_site=1", 403), ("", 200)]:
+        response = php_server_get("/test" + query, headers=headers)
+        assert_response_code_is(response, status)
     
     
 if __name__ == "__main__":
