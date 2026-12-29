@@ -59,7 +59,7 @@ def check_sidequest_updates(workers):
                 return False
             if expected_status == 403:
                 assert_response_header_contains(response, "Content-Type", "text/plain")
-                assert response.text == f"Your IP address is blocked due to suspicious activity. (Your IP: {address})"
+                assert response.text == f"Your ip ({address}) is blocked due to: suspicious activity!"
             return True
 
         assert wait_until(has_expected_status, 5) is not None, f"Expected HTTP {expected_status} for {address}"

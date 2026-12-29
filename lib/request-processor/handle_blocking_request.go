@@ -139,8 +139,9 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 	}
 
 	if server.IsSidequestIP(ip) {
-		return GetAction("exit", "blocked", "ip", "suspicious activity", ip, 403, 0,
-			fmt.Sprintf("Your IP address is blocked due to suspicious activity. (Your IP: %s)", html.EscapeString(ip)))
+		const reason = "suspicious activity"
+		return GetAction("exit", "blocked", "ip", reason, ip, 403, 0,
+			fmt.Sprintf("Your ip (%s) is blocked due to: %s!", ip, reason))
 	}
 
 	if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {
