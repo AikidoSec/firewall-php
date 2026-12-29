@@ -19,7 +19,6 @@ def run_test():
         "packages",
         "rate_limit_user_exclusions",
         "request_count_exclusions",
-        "sidequest",
     ]
     
     heartbeat, = wait_for_reports(1, timeout=70)

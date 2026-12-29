@@ -94,9 +94,6 @@ ZEND_FUNCTION(auto_block_request) {
     }
 
     CheckBlocking(EVENT_GET_AUTO_BLOCKING_STATUS, AIKIDO_GLOBAL(checkedAutoBlock));
-    if (AIKIDO_GLOBAL(requestCache).servedSidequest) {
-        CallPhpExit();
-    }
 }
 
 ZEND_FUNCTION(should_whitelist_request) {
