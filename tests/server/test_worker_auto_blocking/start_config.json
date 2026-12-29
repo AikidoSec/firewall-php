@@ -7,6 +7,12 @@
     "endpoints": [
         {
             "method": "GET",
+            "route": "/private",
+            "allowedIPAddresses": ["8.8.8.8"],
+            "rateLimiting": {"enabled": false}
+        },
+        {
+            "method": "GET",
             "route": "/posts/:tenant",
             "allowedIPAddresses": ["8.8.8.8"],
             "rateLimiting": {"enabled": false}

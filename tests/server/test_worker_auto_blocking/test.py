@@ -2,10 +2,11 @@ from testlib import assert_response_body_contains, assert_response_code_is, load
 
 
 def run_test():
-    for headers, reason in [
+    blocked_cases = [
         ({"X-Forwarded-For": "76.54.32.21"}, "geo restrictions"),
-        ({"User-Agent": "Googlebot"}, "identified as a bot"),
-    ]:
+        ({"X-Forwarded-For": "9.9.9.9", "User-Agent": "Googlebot"}, "identified as a bot"),
+    ]
+    for headers, reason in blocked_cases:
         first = php_server_get("/")
         assert_response_code_is(first, 200)
         if first.text == "skip":
@@ -28,10 +29,16 @@ def run_test():
     allowed = php_server_get("/posts/aikido-123", headers={"X-Forwarded-For": "8.8.8.8", "User-Agent": "MonitoredBot"})
     assert_response_code_is(allowed, 200)
 
+    for path in ["/private", "/posts/aikido-123"]:
+        for headers, _ in blocked_cases:
+            blocked = php_server_get(path, headers=headers)
+            assert_response_code_is(blocked, 403)
+            assert_response_body_contains(blocked, "not allowed by config to access this endpoint")
+
     heartbeat, = wait_for_reports(1, timeout=65)
     stats = heartbeat["stats"]
-    assert stats["ipAddresses"]["breakdown"]["monitored"] == 1
-    assert stats["userAgents"]["breakdown"]["MonitoredBot"] == 1
+    assert stats["ipAddresses"]["breakdown"] == {"geoip/Russia;ru": 1, "monitored": 1}
+    assert stats["userAgents"]["breakdown"] == {"Googlebot": 1, "MonitoredBot": 1}
 
 
 if __name__ == "__main__":

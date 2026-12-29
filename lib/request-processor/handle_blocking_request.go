@@ -83,6 +83,26 @@ func OnGetBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	return autoBlockingStatus
 }
 
+// Resolving an allowed request's route here would cache it before the handler can register custom matchers.
+// For a potential block, the normal check gives the endpoint allowlist priority over list hits.
+func OnWorkerBlocking(instance *instance.RequestProcessorInstance) string {
+	server := instance.GetCurrentServer()
+	if server == nil || context.IsIpBypassed(instance) {
+		return ""
+	}
+	ip := context.GetIp(instance)
+	if allowed, _ := utils.IsIpAllowed(instance, server, ip); !allowed {
+		return OnGetAutoBlockingStatus(instance)
+	}
+	if blocked, _ := utils.IsIpBlocked(instance, server, ip); blocked || server.IsSidequestIP(ip) {
+		return OnGetAutoBlockingStatus(instance)
+	}
+	if blocked, _ := utils.IsUserAgentBlocked(server, context.GetUserAgent(instance)); blocked {
+		return OnGetAutoBlockingStatus(instance)
+	}
+	return ""
+}
+
 func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	log.Debugf(instance, "OnGetAutoBlockingStatus called!")
 
@@ -97,6 +117,7 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 	}
 
 	ip := context.GetIp(instance)
+	userAgent := context.GetUserAgent(instance)
 
 	// If there is a config for the endpoint and the IP is not in the list of allowed IPs, block the request
 	endpointIpAllowedStatus := context.GetEndpointIpAllowed(instance)
@@ -106,21 +127,11 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
 	}
 
-	return checkIPAndUserAgent(instance, true)
-}
-
-func OnWorkerBlocking(instance *instance.RequestProcessorInstance) string {
-	return checkIPAndUserAgent(instance, false)
-}
-
-func checkIPAndUserAgent(instance *instance.RequestProcessorInstance, monitor bool) string {
-	server := instance.GetCurrentServer()
 	ctx := context.GetContext(instance)
-	if server == nil || ctx.IPAndUserAgentCheckedFor == server {
+	if ctx.ListsCheckedFor == server {
 		return ""
 	}
-	ip := context.GetIp(instance)
-	userAgent := context.GetUserAgent(instance)
+
 	if context.IsIpBypassed(instance) {
 		log.Infof(instance, "IP \"%s\" is bypassed! Skipping additional checks...", ip)
 		return ""
@@ -132,11 +143,9 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance, monitor bo
 			fmt.Sprintf("Your IP address is not allowed. (Your IP: %s)", ip))
 	}
 
-	if monitor {
-		if ipMonitored, ipMonitoredMatches := utils.IsIpMonitored(instance, server, ip); ipMonitored {
-			log.Infof(instance, "IP \"%s\" found in monitored lists: %v!", ip, ipMonitoredMatches)
-			go grpc.OnMonitoredIpMatch(server, instance.GetCurrentToken(), ipMonitoredMatches)
-		}
+	if ipMonitored, ipMonitoredMatches := utils.IsIpMonitored(instance, server, ip); ipMonitored {
+		log.Infof(instance, "IP \"%s\" found in monitored lists: %v!", ip, ipMonitoredMatches)
+		go grpc.OnMonitoredIpMatch(server, instance.GetCurrentToken(), ipMonitoredMatches)
 	}
 
 	if ipBlocked, ipBlockedMatches := utils.IsIpBlocked(instance, server, ip); ipBlocked {
@@ -152,11 +161,9 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance, monitor bo
 			fmt.Sprintf("Your ip (%s) is blocked due to: %s!", ip, reason))
 	}
 
-	if monitor {
-		if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {
-			log.Infof(instance, "User Agent \"%s\" found in monitored lists: %v!", userAgent, userAgentMonitoredDescriptions)
-			go grpc.OnMonitoredUserAgentMatch(server, instance.GetCurrentToken(), userAgentMonitoredDescriptions)
-		}
+	if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {
+		log.Infof(instance, "User Agent \"%s\" found in monitored lists: %v!", userAgent, userAgentMonitoredDescriptions)
+		go grpc.OnMonitoredUserAgentMatch(server, instance.GetCurrentToken(), userAgentMonitoredDescriptions)
 	}
 
 	if userAgentBlocked, userAgentBlockedDescriptions := utils.IsUserAgentBlocked(server, userAgent); userAgentBlocked {
@@ -171,9 +178,7 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance, monitor bo
 			"You are not allowed to access this resource because you have been identified as a bot.")
 	}
 
-	if monitor {
-		ctx.IPAndUserAgentCheckedFor = server
-	}
+	ctx.ListsCheckedFor = server
 	return ""
 }
 
