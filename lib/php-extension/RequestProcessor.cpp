@@ -145,7 +145,7 @@ bool RequestProcessorInstance::SendEvent(EVENT_ID eventId, std::string& output) 
         return true;
     }
 
-    if (eventId != EVENT_GET_AUTO_BLOCKING_STATUS && eventId != EVENT_WORKER_SIDEQUEST) {
+    if (eventId != EVENT_GET_AUTO_BLOCKING_STATUS && eventId != EVENT_WORKER_BLOCKING) {
         AIKIDO_LOG_DEBUG("Got event reply: %s\n", charPtr);
     }
 

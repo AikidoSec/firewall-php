@@ -1,0 +1,38 @@
+{
+    "success": true,
+    "serviceId": 1,
+    "heartbeatIntervalInMS": 600000,
+    "receivedAnyStats": false,
+    "block": true,
+    "endpoints": [
+        {
+            "method": "GET",
+            "route": "/private",
+            "allowedIPAddresses": ["8.8.8.8"],
+            "rateLimiting": {"enabled": false}
+        },
+        {
+            "method": "GET",
+            "route": "/posts/:tenant",
+            "allowedIPAddresses": ["8.8.8.8"],
+            "rateLimiting": {"enabled": false}
+        }
+    ],
+    "blockedIPAddresses": [
+        {
+            "key": "geoip/Russia;ru",
+            "source": "geoip",
+            "description": "geo restrictions",
+            "ips": ["76.54.32.21"]
+        }
+    ],
+    "monitoredIPAddresses": [
+        {"key": "monitored", "source": "custom", "description": "monitored", "ips": ["1.1.1.1", "8.8.8.8"]}
+    ],
+    "blockedUserAgents": "Googlebot",
+    "monitoredUserAgents": "MonitoredBot",
+    "userAgentDetails": [
+        {"key": "Googlebot", "pattern": "Googlebot"},
+        {"key": "MonitoredBot", "pattern": "MonitoredBot"}
+    ]
+}

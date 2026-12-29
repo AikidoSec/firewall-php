@@ -30,6 +30,7 @@ type RequestContextData struct {
 	RateLimitGroup                *string
 	ExactEndpointConfigs          *[]EndpointData
 	WildcardEndpointsConfigs      *[]EndpointData
+	ListsCheckedFor               *ServerData
 	IsIpBypassed                  *bool
 	IsEndpointConfigured          *bool
 	IsEndpointRateLimitingEnabled *bool

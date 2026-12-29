@@ -83,12 +83,24 @@ func OnGetBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	return autoBlockingStatus
 }
 
-func OnWorkerSidequest(instance *instance.RequestProcessorInstance) string {
+// Resolving an allowed request's route here would cache it before the handler can register custom matchers.
+// For a potential block, the normal check gives the endpoint allowlist priority over list hits.
+func OnWorkerBlocking(instance *instance.RequestProcessorInstance) string {
 	server := instance.GetCurrentServer()
-	if server == nil || !server.IsSidequestIP(context.GetIp(instance)) {
+	if server == nil || context.IsIpBypassed(instance) {
 		return ""
 	}
-	return OnGetAutoBlockingStatus(instance)
+	ip := context.GetIp(instance)
+	if allowed, _ := utils.IsIpAllowed(instance, server, ip); !allowed {
+		return OnGetAutoBlockingStatus(instance)
+	}
+	if blocked, _ := utils.IsIpBlocked(instance, server, ip); blocked || server.IsSidequestIP(ip) {
+		return OnGetAutoBlockingStatus(instance)
+	}
+	if blocked, _ := utils.IsUserAgentBlocked(server, context.GetUserAgent(instance)); blocked {
+		return OnGetAutoBlockingStatus(instance)
+	}
+	return ""
 }
 
 func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string {
@@ -113,6 +125,11 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 		log.Infof(instance, "IP \"%s\" is not allowed to access this endpoint!", ip)
 		return GetAction("exit", "blocked", "ip", "not allowed by config to access this endpoint", ip, 403, 0,
 			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
+	}
+
+	ctx := context.GetContext(instance)
+	if ctx.ListsCheckedFor == server {
+		return ""
 	}
 
 	if context.IsIpBypassed(instance) {
@@ -161,6 +178,7 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 			"You are not allowed to access this resource because you have been identified as a bot.")
 	}
 
+	ctx.ListsCheckedFor = server
 	return ""
 }
 

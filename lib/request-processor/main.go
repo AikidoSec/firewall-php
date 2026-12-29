@@ -27,7 +27,7 @@ var eventHandlers = map[int]HandlerFunction{
 	C.EVENT_SET_RATE_LIMIT_GROUP:     OnRateLimitGroupEvent,
 	C.EVENT_REGISTER_PARAM_MATCHER:   OnRegisterParamMatcherEvent,
 	C.EVENT_GET_AUTO_BLOCKING_STATUS: OnGetAutoBlockingStatus,
-	C.EVENT_WORKER_SIDEQUEST:         OnWorkerSidequest,
+	C.EVENT_WORKER_BLOCKING:          OnWorkerBlocking,
 	C.EVENT_GET_BLOCKING_STATUS:      OnGetBlockingStatus,
 	C.EVENT_GET_WHITELISTED_STATUS:   OnGetWhitelistedStatus,
 	C.EVENT_GET_IS_IP_BYPASSED:       OnGetIsIpBypassed,
