@@ -18,9 +18,7 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 	sanitizedPath := SanitizePath(trimmedFilename)
 
 	for _, source := range context.SOURCES {
-		mapss := getPathTraversalCandidates(instance, source.Name, source.CacheGet(instance))
-
-		for str, path := range mapss {
+		for _, str := range source.InputCandidates(instance, utils.Path_traversal, isPathTraversalCandidate) {
 			trimmedInputString := helpers.TrimInvisible(str)
 			inputString := SanitizePath(trimmedInputString)
 			if detectPathTraversal(sanitizedPath, inputString, checkPathStart) {
@@ -28,7 +26,7 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 					Operation:     operation,
 					Kind:          utils.Path_traversal,
 					Source:        source.Name,
-					PathToPayload: path,
+					PathToPayload: source.CacheGet(instance)[str],
 					Metadata: map[string]string{
 						"filename": filename,
 					},
@@ -36,25 +34,8 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 				}
 			}
 		}
-
 	}
 	return nil
-}
-
-func getPathTraversalCandidates(instance *instance.RequestProcessorInstance, sourceName string, full map[string]string) map[string]string {
-	candidates := context.GetPathTraversalCandidatesCache(instance)
-	if cached, ok := candidates[sourceName]; ok {
-		return cached
-	}
-
-	filtered := make(map[string]string)
-	for str, path := range full {
-		if isPathTraversalCandidate(str) {
-			filtered[str] = path
-		}
-	}
-	candidates[sourceName] = filtered
-	return filtered
 }
 
 func isPathTraversalCandidate(input string) bool {
