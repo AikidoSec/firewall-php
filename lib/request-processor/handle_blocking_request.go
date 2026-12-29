@@ -130,6 +130,11 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 			fmt.Sprintf("Your ip (%s) is blocked due to: %s!", ip, ipBlockedMatches[0].Description))
 	}
 
+	if server.IsSidequestIP(ip) {
+		return GetAction("exit", "blocked", "ip", "suspicious activity", ip, 403, 0,
+			fmt.Sprintf("Your IP address is blocked due to suspicious activity. (Your IP: %s)", html.EscapeString(ip)))
+	}
+
 	if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {
 		log.Infof(instance, "User Agent \"%s\" found in monitored lists: %v!", userAgent, userAgentMonitoredDescriptions)
 		go grpc.OnMonitoredUserAgentMatch(server, instance.GetCurrentToken(), userAgentMonitoredDescriptions)

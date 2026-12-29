@@ -90,12 +90,9 @@ type CloudListsData struct {
 }
 
 type SidequestConfig struct {
-	UpdatedAt           int64               `json:"updatedAt"`
-	Enabled             *bool               `json:"enabled"`
-	ResponseTimeoutMs   int                 `json:"responseTimeoutMs"`
-	MaxBodySizeBytes    int                 `json:"maxBodySizeBytes"`
-	MaxInflightRequests int                 `json:"maxInflightRequests"`
-	IPs                 map[netip.Addr]bool `json:"-"`
+	UpdatedAt int64               `json:"updatedAt"`
+	Enabled   *bool               `json:"enabled"`
+	IPs       map[netip.Addr]bool `json:"-"`
 }
 
 type IpsData struct {

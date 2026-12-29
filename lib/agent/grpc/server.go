@@ -132,12 +132,9 @@ func sidequestUpdate(policy *CloudPolicy, lastSent int64) *protos.SidequestConfi
 		ips[ip.String()] = true
 	}
 	return &protos.SidequestConfig{
-		UpdatedAt:           config.UpdatedAt,
-		Enabled:             *config.Enabled,
-		Ips:                 ips,
-		ResponseTimeoutMs:   int64(config.ResponseTimeoutMs),
-		MaxBodySizeBytes:    int64(config.MaxBodySizeBytes),
-		MaxInflightRequests: int64(config.MaxInflightRequests),
+		UpdatedAt: config.UpdatedAt,
+		Enabled:   *config.Enabled,
+		Ips:       ips,
 	}
 }
 

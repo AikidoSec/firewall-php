@@ -71,10 +71,16 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		synctest.Wait()
 		require.Len(t, agent.requests, 1)
 		const ip = "192.0.2.42"
-		added := sidequestUpdate(&protos.SidequestConfig{UpdatedAt: 1, Ips: map[string]bool{ip: true}})
-		agent.stream.updates <- added
+		require.False(t, site.IsSidequestIP(ip))
+		ips := map[string]bool{ip: true, "2001:db8::1": true}
+		enabled := sidequestUpdate(&protos.SidequestConfig{UpdatedAt: 1, Enabled: true, Ips: ips})
+		agent.stream.updates <- enabled
 		synctest.Wait()
-		require.True(t, site.Sidequest.Ips[ip])
+		require.True(t, site.IsSidequestIP(ip))
+		require.True(t, site.IsSidequestIP("::ffff:192.0.2.42"))
+		require.True(t, site.IsSidequestIP("2001:DB8:0:0:0:0:0:1"))
+		require.False(t, site.IsSidequestIP("192.0.2.43"))
+		require.False(t, site.IsSidequestIP("invalid"))
 		require.Empty(t, started)
 		agent.stream.updates <- cloudUpdate(&protos.CloudConfig{ConfigUpdatedAt: 1, Block: true})
 		synctest.Wait()
@@ -82,12 +88,12 @@ func TestSiteSharesSubscriptionAndResubscribesAfterDisconnect(t *testing.T) {
 		require.EqualValues(t, 1, site.CloudConfig.ConfigUpdatedAt)
 		agent.stream.updates <- cloudUpdate(&protos.CloudConfig{ConfigUpdatedAt: 2, Block: true})
 		synctest.Wait()
-		require.True(t, site.Sidequest.Ips[ip])
-		agent.stream.updates <- sidequestUpdate(&protos.SidequestConfig{UpdatedAt: 2})
-		agent.stream.updates <- added
+		require.True(t, site.IsSidequestIP(ip))
+		agent.stream.updates <- sidequestUpdate(&protos.SidequestConfig{UpdatedAt: 2, Enabled: false, Ips: ips})
+		agent.stream.updates <- enabled
 		synctest.Wait()
 		require.EqualValues(t, 2, site.Sidequest.UpdatedAt)
-		require.NotContains(t, site.Sidequest.Ips, ip)
+		require.False(t, site.IsSidequestIP(ip))
 		time.Sleep(time.Minute)
 		require.EqualValues(t, 2, site.CloudConfig.ConfigUpdatedAt)
 		require.Len(t, agent.requests, 1)

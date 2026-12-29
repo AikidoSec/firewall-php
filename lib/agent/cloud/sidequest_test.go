@@ -20,7 +20,7 @@ func TestSidequestIPSync(t *testing.T) {
 	const token = "AIK_RUNTIME_SIDEQUEST_TEST"
 	var snapshot atomic.Value
 	setSnapshot := func(revision int64, enabled bool, ips string) {
-		snapshot.Store(fmt.Sprintf(`{"updatedAt":%d,"enabled":%t,"sidequestIPs":%s,"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`, revision, enabled, ips))
+		snapshot.Store(fmt.Sprintf(`{"updatedAt":%d,"enabled":%t,"sidequestIPs":%s}`, revision, enabled, ips))
 	}
 	setSnapshot(1000, true, `["192.0.2.1"]`)
 	var fetches atomic.Int32
@@ -35,7 +35,11 @@ func TestSidequestIPSync(t *testing.T) {
 			t.Error("Sidequest request is missing agent credentials or headers")
 		}
 		fetches.Add(1)
-		fmt.Fprint(w, snapshot.Load())
+		if body := snapshot.Load(); body != "" {
+			fmt.Fprint(w, body)
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
 	})
 	api := httptest.NewUnstartedServer(mux)
 	// Closing each connection lets the simulated clock advance between real HTTP requests.
@@ -92,28 +96,28 @@ func TestSidequestIPSync(t *testing.T) {
 		handleConfigStreamEvent(server, configUpdated)
 		assertIPs(1003)
 
-		snapshot.Store(`{"updatedAt":1005,"enabled":true,"sidequestIPs":[]}`)
+		snapshot.Store(`{"updatedAt":1005,"enabled":true}`)
 		time.Sleep(40 * time.Second)
 		assertIPs(1003)
 		require.EqualValues(t, 4, fetches.Load())
 
-		snapshot.Store(`{"updatedAt":1005,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+		snapshot.Store(`{"updatedAt":1005,"sidequestIPs":[]}`)
 		time.Sleep(time.Minute)
 		assertIPs(1003)
 
 		setSnapshot(1004, false, `["192.0.2.1"]`)
 		time.Sleep(time.Minute)
 		assertIPs(1004, "192.0.2.1")
-		settings := server.CloudPolicy.Sidequest
-		require.False(t, *settings.Enabled)
-		require.Equal(t, 250, settings.ResponseTimeoutMs)
-		require.Equal(t, 4096, settings.MaxBodySizeBytes)
-		require.Equal(t, 10, settings.MaxInflightRequests)
+		require.False(t, *server.CloudPolicy.Sidequest.Enabled)
+
+		snapshot.Store("")
+		FetchSidequestConfig(server)
+		assertIPs(1004, "192.0.2.1")
 
 		stop()
 		time.Sleep(time.Minute)
 		synctest.Wait()
-		require.EqualValues(t, 6, fetches.Load())
+		require.EqualValues(t, 7, fetches.Load())
 		require.EqualValues(t, 3, regularChecks.Load())
 	})
 }
@@ -128,7 +132,7 @@ func TestSidequestRefreshTimeoutKeepsCachedSettings(t *testing.T) {
 			case <-time.After(12 * time.Second):
 			}
 		}
-		fmt.Fprint(w, `{"updatedAt":2,"enabled":true,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+		fmt.Fprint(w, `{"updatedAt":2,"enabled":true,"sidequestIPs":[]}`)
 	}))
 	defer api.Close()
 
@@ -163,7 +167,7 @@ func TestSidequestPollContinuesDuringConfigFetch(t *testing.T) {
 			server.PollingData.SidequestTicker.Stop()
 			close(polledTwice)
 		}
-		fmt.Fprint(w, `{"updatedAt":1,"enabled":false,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+		fmt.Fprint(w, `{"updatedAt":1,"enabled":false,"sidequestIPs":[]}`)
 	})
 	api := httptest.NewServer(mux)
 	defer api.Close()

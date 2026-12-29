@@ -42,28 +42,46 @@ def wait_for_workers(expected_status):
 
 def check_sidequest_updates(workers):
     revision = mock_server_get("/config").json()["configUpdatedAt"]
-    ip = "192.0.2.42"
+    ip = "9.9.9.9"
 
     def wait_for_sidequest(updated_at, expected_count):
         message = f"Applied Sidequest revision {updated_at} with {expected_count} IPs for cloud config revision {revision}"
-        for pid in workers:
+        for pid in workers or ():
             def applied():
                 logs = Path("/var/log").glob(f"aikido-*/aikido-request-processor-*-{pid}.log")
                 return any(message in path.read_text(errors="replace") for path in logs)
             assert wait_until(applied, 5) is not None, f"Worker {pid} did not report: {message}"
 
-    assert mock_server_get("/api/runtime/sidequest/config").json()["sidequestIPs"] == []
+    def check_ip(address, expected_status):
+        def has_expected_status():
+            response = php_server_get("/orders", headers={"X-Forwarded-For": address})
+            if response.status_code != expected_status:
+                return False
+            if expected_status == 403:
+                assert_response_header_contains(response, "Content-Type", "text/plain")
+                assert response.text == f"Your IP address is blocked due to suspicious activity. (Your IP: {address})"
+            return True
+
+        assert wait_until(has_expected_status, 5) is not None, f"Expected HTTP {expected_status} for {address}"
+
+    check_ip("4.2.2.2", 403)
+    check_ip(ip, 200)
+    blocked = php_server_get("/orders", headers={"X-Forwarded-For": "1.1.1.1"})
+    assert_response_code_is(blocked, 403)
+    assert_response_body_contains(blocked, "automated security response")
 
     added_at = time.time_ns() // 1_000_000
     mock_server_post("/mock/sidequest_ips", {"updatedAt": added_at, "added": [ip], "removed": []}).raise_for_status()
-    wait_for_sidequest(added_at, expected_count=1)
+    wait_for_sidequest(added_at, expected_count=3)
+    check_ip(ip, 403)
 
     removed_at = added_at + 1
-    mock_server_post("/mock/sidequest_ips", {"updatedAt": removed_at, "added": [], "removed": [ip]}).raise_for_status()
-    wait_for_sidequest(removed_at, expected_count=0)
+    mock_server_post("/mock/sidequest_ips", {"updatedAt": removed_at, "added": [], "removed": [ip, "1.1.1.1"]}).raise_for_status()
+    wait_for_sidequest(removed_at, expected_count=1)
+    check_ip(ip, 200)
+    check_ip("4.2.2.2", 403)
 
     assert mock_server_get("/config").json()["configUpdatedAt"] == revision
-    print(f"FPM workers {sorted(workers)} applied the addition and removal of {ip} at cloud config revision {revision}")
 
 
 def run_test():
@@ -73,8 +91,7 @@ def run_test():
     workers = wait_for_workers(200) if response.headers["X-PHP-SAPI"] == "fpm-fcgi" else None
 
     assert wait_until(lambda: mock_server_get_stream_connections() > 0, 30) is not None
-    if workers:
-        check_sidequest_updates(workers)
+    check_sidequest_updates(workers)
     fetches = mock_server_get_config_fetch_count()
     started = time.monotonic()
     mock_server_set_config_file("change_config_allowed_ip.json")
@@ -95,6 +112,7 @@ def run_test():
         return True
 
     assert wait_until(route_is_blocked, CONFIG_PROPAGATION_TIMEOUT) is not None, "PHP did not enforce the updated route policy"
+    assert_response_code_is(php_server_get("/orders", headers={"X-Forwarded-For": "1.1.1.1"}), 200)
 
 
 if __name__ == "__main__":

@@ -166,7 +166,7 @@ def mock_push_config_updated():
 @app.route('/api/runtime/sidequest/config', methods=['GET'])
 def get_sidequest_config():
     if "sidequest" not in responses:
-        return "", 404
+        return "", 204
     return gzip_response(responses["sidequest"])
 
 @app.route('/mock/sidequest_ips', methods=['POST'])

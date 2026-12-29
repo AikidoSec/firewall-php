@@ -1,9 +1,7 @@
 package cloud
 
 import (
-	"context"
 	"encoding/json"
-	"io"
 	. "main/aikido_types"
 	"main/config"
 	"main/constants"
@@ -12,26 +10,6 @@ import (
 	"net/http"
 	"net/netip"
 )
-
-var sidequestClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
-	return http.ErrUseLastResponse
-}}
-
-func PostSidequest(ctx context.Context, server *ServerData, route string, payload any) ([]byte, error) {
-	req, err := newCloudRequest(ctx, server, server.AikidoConfig.Endpoint, "/api/runtime/sidequest/"+route, http.MethodPost, payload)
-	if err != nil {
-		return nil, err
-	}
-	response, err := sidequestClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return nil, nil
-	}
-	return io.ReadAll(response.Body)
-}
 
 func FetchSidequestConfig(server *ServerData) {
 	if config.GetToken(server) == "" {
@@ -42,13 +20,15 @@ func FetchSidequestConfig(server *ServerData) {
 		LogCloudRequestError(server, "Error fetching Sidequest config: ", err)
 		return
 	}
+	if body == nil {
+		return
+	}
 
 	var response struct {
 		SidequestConfig
 		Addresses []netip.Addr `json:"sidequestIPs"`
 	}
-	if err := json.Unmarshal(body, &response); err != nil || response.UpdatedAt <= 0 || response.Enabled == nil ||
-		response.ResponseTimeoutMs <= 0 || response.MaxBodySizeBytes <= 0 || response.MaxInflightRequests <= 0 {
+	if err := json.Unmarshal(body, &response); err != nil || response.UpdatedAt <= 0 || response.Enabled == nil {
 		log.Warn(server.Logger, "Ignoring invalid Sidequest config")
 		return
 	}

@@ -9,10 +9,15 @@
     "sidequest": {
         "updatedAt": 1,
         "enabled": true,
-        "sidequestIPs": [],
-        "responseTimeoutMs": 250,
-        "maxBodySizeBytes": 4096,
-        "maxInflightRequests": 10
+        "sidequestIPs": ["1.1.1.1", "4.2.2.2"]
     },
+    "blockedIPAddresses": [
+        {
+            "key": "playbook_blocklist/playbook",
+            "source": "playbook_blocklist",
+            "description": "automated security response",
+            "ips": ["1.1.1.1"]
+        }
+    ],
     "block": true
 }

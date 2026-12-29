@@ -3,6 +3,7 @@
 class Server {
    private:
     zval* GetServerVar();
+    std::string ReadRawBody(size_t maxBodyBytes);
 
    public:
     Server() = default;
@@ -22,7 +23,6 @@ class Server {
     std::string GetUrl();
 
     std::string GetBody();
-    std::string ReadRawBody(size_t maxBodyBytes);
 
     std::string GetQuery();
 

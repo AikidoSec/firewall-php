@@ -16,6 +16,8 @@ ZEND_END_ARG_INFO()
 // based on user information provided via set_user or if rate limiting exceeded.
 ZEND_FUNCTION(should_block_request);
 
+void CheckAutoBlocking();
+
 // Function call automatically injected by Aikido in the PHP code,
 // in order to automatically block requests based on IP and User-Agent.
 ZEND_FUNCTION(auto_block_request);
