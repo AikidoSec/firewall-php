@@ -6,13 +6,10 @@ import (
 	"main/instance"
 	"main/utils"
 	zen_internals "main/vulnerabilities/zen-internals"
-	"regexp"
 	"strings"
 )
 
 const maxSQLCandidateScanLength = 1024
-
-var isAllDigits = regexp.MustCompile(`^\d+$`).MatchString
 
 /**
  * This function goes over all the different input types in the context and checks
@@ -74,11 +71,5 @@ func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 		return true
 	}
 
-	if isAlphanumeric(lowerInput) {
-		return true
-	}
-
-	// Check if user input is a valid comma-separated list of numbers
-	cleanedInputForList := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
-	return isAllDigits(cleanedInputForList)
+	return isAlphanumeric(lowerInput)
 }

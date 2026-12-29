@@ -33,6 +33,15 @@ func TestSQLCheckSkipsTrimmedInputs(t *testing.T) {
 	}
 }
 
+func TestNumericInputsReachSQLDetector(t *testing.T) {
+	const query = "select * from users where id in (1, 2, 3) and phone = '123 456'"
+	for _, input := range []string{"1, 2, 3", "123 456"} {
+		if !isSQLCandidate(input) || skipSQLCheck(query, input, len(query)) {
+			t.Errorf("expected the SQL detector to inspect %q", input)
+		}
+	}
+}
+
 func TestSQLCandidateCanMatchALaterQuery(t *testing.T) {
 	input := strings.Repeat("x", maxSQLCandidateScanLength) + "'"
 	if !isSQLCandidate(input) {
