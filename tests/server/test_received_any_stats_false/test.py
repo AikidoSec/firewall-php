@@ -19,7 +19,6 @@ def run_test():
         "packages",
         "rate_limit_user_exclusions",
         "request_count_exclusions",
-        "sidequest",
         "wildcard_outbound_domains",
     ]
     

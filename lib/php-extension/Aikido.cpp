@@ -122,9 +122,6 @@ PHP_FUNCTION(worker_rinit) {
         std::string action;
         AIKIDO_GLOBAL(requestProcessorInstance).SendEvent(EVENT_WORKER_SIDEQUEST, action);
         AIKIDO_GLOBAL(action).Execute(action);
-        if (AIKIDO_GLOBAL(requestCache).servedSidequest) {
-            CallPhpExit();
-        }
     }
     RETURN_TRUE;
 }

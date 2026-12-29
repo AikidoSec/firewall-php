@@ -83,6 +83,14 @@ func OnGetBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	return autoBlockingStatus
 }
 
+func OnWorkerSidequest(instance *instance.RequestProcessorInstance) string {
+	server := instance.GetCurrentServer()
+	if server == nil || !server.IsSidequestIP(context.GetIp(instance)) {
+		return ""
+	}
+	return OnGetAutoBlockingStatus(instance)
+}
+
 func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string {
 	log.Debugf(instance, "OnGetAutoBlockingStatus called!")
 
@@ -128,6 +136,12 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 		go grpc.OnMonitoredIpMatch(server, instance.GetCurrentToken(), ipBlockedMatches)
 		return GetAction("exit", "blocked", "ip", ipBlockedMatches[0].Description, ip, 403, 0,
 			fmt.Sprintf("Your ip (%s) is blocked due to: %s!", ip, ipBlockedMatches[0].Description))
+	}
+
+	if server.IsSidequestIP(ip) {
+		const reason = "suspicious activity"
+		return GetAction("exit", "blocked", "ip", reason, ip, 403, 0,
+			fmt.Sprintf("Your ip (%s) is blocked due to: %s!", ip, reason))
 	}
 
 	if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {

@@ -329,46 +329,31 @@ func TestExtractStringsFromUserInput(t *testing.T) {
 }
 
 func TestExtractResourceOrOriginal(t *testing.T) {
-	t.Run("php://filter/convert.base64-encode/resource=/etc/passwd", func(t *testing.T) {
-		if ExtractResourceOrOriginal("php://filter/convert.base64-encode/resource=/etc/passwd") != "/etc/passwd" {
-			t.Error("expected /etc/passwd")
-		}
-	})
-	t.Run("php://filter/convert.base64-encode/resource=../../../../file", func(t *testing.T) {
-		if ExtractResourceOrOriginal("php://filter/convert.base64-encode/resource=../../../../file") != "../../../../file" {
-			t.Error("expected ../../../../file")
-		}
-	})
-	t.Run("php://filter/resource=php://filter/resource=../../../../file", func(t *testing.T) {
-		if ExtractResourceOrOriginal("php://filter/resource=php://filter/resource=../../../../file") != "../../../../file" {
-			t.Error("expected ../../../../file")
-		}
-	})
-	t.Run("file.txt", func(t *testing.T) {
-		if ExtractResourceOrOriginal("file.txt") != "file.txt" {
-			t.Error("expected file.txt")
-		}
-	})
-	t.Run("test.txt/resource=../../../../file", func(t *testing.T) {
-		if ExtractResourceOrOriginal("test.txt/resource=../../../../file") != "test.txt/resource=../../../../file" {
-			t.Error("expected test.txt/resource=../../../../file")
-		}
-	})
-	t.Run("php://filter/", func(t *testing.T) {
-		if ExtractResourceOrOriginal("php://filter/") != "php://filter/" {
-			t.Error("expected php://filter/")
-		}
-	})
-	t.Run("php://filter/resource=", func(t *testing.T) {
-		if ExtractResourceOrOriginal("php://filter/resource=") != "" {
-			t.Error("expected empty")
-		}
-	})
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"php://filter/convert.base64-encode/resource=/etc/passwd", "/etc/passwd"},
+		{"php://filter/convert.base64-encode/resource=../../../../file", "../../../../file"},
+		{"php://filter/resource=php://filter/resource=../../../../file", "../../../../file"},
+		{"file.txt", "file.txt"},
+		{"test.txt/resource=../../../../file", "test.txt/resource=../../../../file"},
+		{"php://filter/", "php://filter/"},
+		{"php://filter/resource=", ""},
+		{"php://FiltEr/convert.base64-encode/resource=/etc/passwd", "/etc/passwd"},
+		{"php://filter/resource=http://127.0.0.1/resource=https://example.com", "http://127.0.0.1/resource=https://example.com"},
+		{"php://filter/resource=php://filter/resource=http://127.0.0.1/resource=https://example.com", "http://127.0.0.1/resource=https://example.com"},
+		{"pHp://FiLtEr/resource=PHP://FILTER/resource=../files/resource=test.txt", "../files/resource=test.txt"},
+		{"php://filter/resource=php://filter/", "php://filter/"},
+		{"php://filter/resource=php://filter/RESOURCE=file.txt", "php://filter/RESOURCE=file.txt"},
+		{"http://127.0.0.1/resource=https://example.com", "http://127.0.0.1/resource=https://example.com"},
+	}
 
-	t.Run("Case insensitive", func(t *testing.T) {
-		if ExtractResourceOrOriginal("php://FiltEr/convert.base64-encode/resource=/etc/passwd") != "/etc/passwd" {
-			t.Error("expected /etc/passwd")
-		}
-	})
-
+	for _, test := range tests {
+		t.Run(test.input, func(t *testing.T) {
+			if actual := ExtractResourceOrOriginal(test.input); actual != test.expected {
+				t.Errorf("expected %q, got %q", test.expected, actual)
+			}
+		})
+	}
 }

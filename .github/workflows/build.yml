@@ -1576,4 +1576,5 @@ jobs:
             test-bot-blocking,
             test-force-protection-off-stats,
             test-ip-lists-monitoring,
+            test-sidequest,
             test-request-count-exclusions

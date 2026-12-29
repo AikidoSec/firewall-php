@@ -299,9 +299,7 @@ void RequestProcessorInstance::RequestShutdown() {
         return;
     }
 
-    if (!AIKIDO_GLOBAL(requestCache).servedSidequest) {
-        SendPostRequestEvent();
-    }
+    SendPostRequestEvent();
     this->requestInitialized = false;
 }
 

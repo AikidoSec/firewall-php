@@ -39,7 +39,7 @@ func TestRegistrationReusesCachedCloudPolicy(t *testing.T) {
 		case "/" + constants.ListsAPI:
 			fmt.Fprintf(w, `{"blockedUserAgents":"bot-%d"}`, lists.Add(1))
 		case "/api/runtime/sidequest/config":
-			fmt.Fprint(w, `{"updatedAt":7,"enabled":true,"sidequestIPs":[],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+			fmt.Fprint(w, `{"updatedAt":7,"enabled":true,"sidequestIPs":[]}`)
 		default:
 			fmt.Fprint(w, "{}")
 		}
@@ -318,7 +318,7 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 	}
 	key := ServerKey{Token: "AIK_LARGE_CONFIG_TEST", ServerPID: 1}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"updatedAt":1000,"enabled":true,"sidequestIPs":["::ffff:192.0.2.42"],"responseTimeoutMs":250,"maxBodySizeBytes":4096,"maxInflightRequests":10}`)
+		fmt.Fprint(w, `{"updatedAt":1000,"enabled":true,"sidequestIPs":["::ffff:192.0.2.42"]}`)
 	}))
 	defer api.Close()
 	data := NewServerData()
@@ -368,7 +368,6 @@ func TestServerSendsLargeCloudConfig(t *testing.T) {
 	require.NoError(t, err)
 	wantSidequest := &protos.SidequestConfig{
 		UpdatedAt: 1000, Enabled: true, Ips: map[string]bool{"192.0.2.42": true},
-		ResponseTimeoutMs: 250, MaxBodySizeBytes: 4096, MaxInflightRequests: 10,
 	}
 	require.True(t, proto.Equal(wantSidequest, update.GetSidequest()))
 

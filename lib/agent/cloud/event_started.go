@@ -12,7 +12,6 @@ func SendStartEvent(server *ServerData) {
 		Agent: GetAgentInfo(server),
 		Time:  utils.GetTime(),
 		SupportedFeatures: []string{
-			"sidequest",
 			"request_count_exclusions",
 			"rate_limit_user_exclusions",
 			"packages",
