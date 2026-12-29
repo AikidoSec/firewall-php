@@ -106,10 +106,14 @@ func OnGetAutoBlockingStatus(instance *instance.RequestProcessorInstance) string
 			fmt.Sprintf("Your ip (%s) is blocked due to: not allowed by config to access this endpoint!", ip))
 	}
 
-	return checkIPAndUserAgent(instance)
+	return checkIPAndUserAgent(instance, true)
 }
 
-func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
+func OnWorkerBlocking(instance *instance.RequestProcessorInstance) string {
+	return checkIPAndUserAgent(instance, false)
+}
+
+func checkIPAndUserAgent(instance *instance.RequestProcessorInstance, monitor bool) string {
 	server := instance.GetCurrentServer()
 	ctx := context.GetContext(instance)
 	if server == nil || ctx.IPAndUserAgentCheckedFor == server {
@@ -128,9 +132,11 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
 			fmt.Sprintf("Your IP address is not allowed. (Your IP: %s)", ip))
 	}
 
-	if ipMonitored, ipMonitoredMatches := utils.IsIpMonitored(instance, server, ip); ipMonitored {
-		log.Infof(instance, "IP \"%s\" found in monitored lists: %v!", ip, ipMonitoredMatches)
-		go grpc.OnMonitoredIpMatch(server, instance.GetCurrentToken(), ipMonitoredMatches)
+	if monitor {
+		if ipMonitored, ipMonitoredMatches := utils.IsIpMonitored(instance, server, ip); ipMonitored {
+			log.Infof(instance, "IP \"%s\" found in monitored lists: %v!", ip, ipMonitoredMatches)
+			go grpc.OnMonitoredIpMatch(server, instance.GetCurrentToken(), ipMonitoredMatches)
+		}
 	}
 
 	if ipBlocked, ipBlockedMatches := utils.IsIpBlocked(instance, server, ip); ipBlocked {
@@ -146,9 +152,11 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
 			fmt.Sprintf("Your ip (%s) is blocked due to: %s!", ip, reason))
 	}
 
-	if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {
-		log.Infof(instance, "User Agent \"%s\" found in monitored lists: %v!", userAgent, userAgentMonitoredDescriptions)
-		go grpc.OnMonitoredUserAgentMatch(server, instance.GetCurrentToken(), userAgentMonitoredDescriptions)
+	if monitor {
+		if userAgentMonitored, userAgentMonitoredDescriptions := utils.IsUserAgentMonitored(server, userAgent); userAgentMonitored {
+			log.Infof(instance, "User Agent \"%s\" found in monitored lists: %v!", userAgent, userAgentMonitoredDescriptions)
+			go grpc.OnMonitoredUserAgentMatch(server, instance.GetCurrentToken(), userAgentMonitoredDescriptions)
+		}
 	}
 
 	if userAgentBlocked, userAgentBlockedDescriptions := utils.IsUserAgentBlocked(server, userAgent); userAgentBlocked {
@@ -163,7 +171,9 @@ func checkIPAndUserAgent(instance *instance.RequestProcessorInstance) string {
 			"You are not allowed to access this resource because you have been identified as a bot.")
 	}
 
-	ctx.IPAndUserAgentCheckedFor = server
+	if monitor {
+		ctx.IPAndUserAgentCheckedFor = server
+	}
 	return ""
 }
 

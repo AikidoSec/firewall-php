@@ -2,7 +2,7 @@
     "success": true,
     "serviceId": 1,
     "heartbeatIntervalInMS": 600000,
-    "receivedAnyStats": true,
+    "receivedAnyStats": false,
     "block": true,
     "endpoints": [
         {
@@ -20,8 +20,13 @@
             "ips": ["76.54.32.21"]
         }
     ],
+    "monitoredIPAddresses": [
+        {"key": "monitored", "source": "custom", "description": "monitored", "ips": ["1.1.1.1", "8.8.8.8"]}
+    ],
     "blockedUserAgents": "Googlebot",
+    "monitoredUserAgents": "MonitoredBot",
     "userAgentDetails": [
-        {"key": "Googlebot", "pattern": "Googlebot"}
+        {"key": "Googlebot", "pattern": "Googlebot"},
+        {"key": "MonitoredBot", "pattern": "MonitoredBot"}
     ]
 }

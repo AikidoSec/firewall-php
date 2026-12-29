@@ -1,4 +1,4 @@
-from testlib import assert_response_body_contains, assert_response_code_is, load_test_args, php_server_get
+from testlib import assert_response_body_contains, assert_response_code_is, load_test_args, php_server_get, wait_for_reports
 
 
 def run_test():
@@ -20,12 +20,18 @@ def run_test():
         assert_response_code_is(blocked, 403)
         assert_response_body_contains(blocked, reason)
 
-    assert_response_code_is(php_server_get("/"), 200)
-    blocked = php_server_get("/posts/aikido-123", headers={"X-Forwarded-For": "1.1.1.1"})
+    monitored = {"X-Forwarded-For": "1.1.1.1", "User-Agent": "MonitoredBot"}
+    assert_response_code_is(php_server_get("/", headers=monitored), 200)
+    blocked = php_server_get("/posts/aikido-123", headers=monitored)
     assert_response_code_is(blocked, 403)
     assert_response_body_contains(blocked, "not allowed by config to access this endpoint")
-    allowed = php_server_get("/posts/aikido-123", headers={"X-Forwarded-For": "8.8.8.8"})
+    allowed = php_server_get("/posts/aikido-123", headers={"X-Forwarded-For": "8.8.8.8", "User-Agent": "MonitoredBot"})
     assert_response_code_is(allowed, 200)
+
+    heartbeat, = wait_for_reports(1, timeout=65)
+    stats = heartbeat["stats"]
+    assert stats["ipAddresses"]["breakdown"]["monitored"] == 1
+    assert stats["userAgents"]["breakdown"]["MonitoredBot"] == 1
 
 
 if __name__ == "__main__":
