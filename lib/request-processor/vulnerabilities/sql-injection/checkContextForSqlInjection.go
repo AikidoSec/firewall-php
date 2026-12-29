@@ -50,10 +50,11 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 
 func isSQLCandidate(input string) bool {
 	// Let the per-query length check reject large inputs without scanning their contents.
-	return len(input) > maxSQLCandidateScanLength || !isASCIIIdentifier(input)
+	return len(input) > maxSQLCandidateScanLength || !isAlphanumeric(input)
 }
 
-func isASCIIIdentifier(input string) bool {
+// isAlphanumeric also accepts underscores so the filter skips names like user_id.
+func isAlphanumeric(input string) bool {
 	for i := 0; i < len(input); i++ {
 		c := input[i]
 		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' {
@@ -73,7 +74,7 @@ func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 		return true
 	}
 
-	if isASCIIIdentifier(lowerInput) {
+	if isAlphanumeric(lowerInput) {
 		return true
 	}
 
