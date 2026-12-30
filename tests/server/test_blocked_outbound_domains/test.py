@@ -71,10 +71,16 @@ def test_blocked_domain_still_blocked_when_flag_disabled():
     assert_response_body_contains(response, "Aikido firewall has blocked an outbound connection")
    
 def test_domain_rules_in_detection_mode():
+    event_count = len(mock_server_get_events())
     for hostname in ("evil.example.com", "another-unknown.example.com"):
         response = php_server_post("/testDetection", {"url": f"http://{hostname}"})
         assert_response_code_is(response, 500)
         assert_response_body_contains(response, "Aikido firewall has blocked an outbound connection")
+
+    def reported_attack():
+        return any(event["type"] == "detected_attack" for event in mock_server_get_events()[event_count:])
+
+    assert wait_until(reported_attack, 3) is None, "Outbound domain rules should not report an attack"
 
     response = php_server_post("/testDetection", {"url": "http://safe.example.com"})
     assert_response_code_is(response, 200)
