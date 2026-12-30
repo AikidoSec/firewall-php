@@ -19,7 +19,7 @@ import (
 - direct IMDS SSRF attacks (hostname is an IMDS IP)
 - blocked outbound domains (based on cloud configuration)
 
-All these checks first verify if the hostname was provided via user input.
+Domain rules apply even when the hostname does not come from user input.
 Protects both curl and fopen wrapper functions (file_get_contents, etc...).
 */
 func OnPreOutgoingRequest(instance *instance.RequestProcessorInstance) string {
@@ -34,7 +34,7 @@ func OnPreOutgoingRequest(instance *instance.RequestProcessorInstance) string {
 			go grpc.OnDomain(server, instance.GetCurrentToken(), hostname, port)
 		}
 		message := fmt.Sprintf("Aikido firewall has blocked an outbound connection: %s(...) to %s", operation, html.EscapeString(hostname))
-		return attack.GetThrowAction(message, 500)
+		return attack.GetBlockAction("block_outbound", message)
 	}
 
 	if context.IsEndpointProtectionTurnedOff(instance) {

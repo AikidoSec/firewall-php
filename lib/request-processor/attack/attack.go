@@ -60,11 +60,11 @@ func BuildAttackDetectedMessage(result utils.InterceptorResult) string {
 		html.EscapeString(result.PathToPayload))
 }
 
-func GetThrowAction(message string, code int) string {
+func GetBlockAction(action, message string) string {
 	actionMap := map[string]interface{}{
-		"action":  "throw",
+		"action":  action,
 		"message": message,
-		"code":    code,
+		"code":    500,
 	}
 	actionJson, err := json.Marshal(actionMap)
 	if err != nil {
@@ -74,7 +74,7 @@ func GetThrowAction(message string, code int) string {
 }
 
 func GetAttackDetectedAction(result utils.InterceptorResult) string {
-	return GetThrowAction(BuildAttackDetectedMessage(result), 500)
+	return GetBlockAction("throw", BuildAttackDetectedMessage(result))
 }
 
 func ReportAttackDetected(res *utils.InterceptorResult, instance *instance.RequestProcessorInstance) string {
