@@ -2,6 +2,8 @@
 
 unordered_map<std::string, PHP_HANDLERS> HOOKED_FUNCTIONS = {
     /* Outgoing request */
+    AIKIDO_REGISTER_FUNCTION_HANDLER(curl_setopt),
+    AIKIDO_REGISTER_FUNCTION_HANDLER_EX(curl_setopt_array, handle_pre_curl_setopt),
     AIKIDO_REGISTER_FUNCTION_HANDLER_WITH_POST(curl_exec),
 
     /* Shell execution */

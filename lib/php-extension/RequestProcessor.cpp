@@ -53,6 +53,7 @@ bool RequestProcessor::Init() {
     this->requestProcessorContextInitFn = (RequestProcessorContextInitFn)dlsym(libHandle, "RequestProcessorContextInit");
     this->requestProcessorConfigUpdateFn = (RequestProcessorConfigUpdateFn)dlsym(libHandle, "RequestProcessorConfigUpdate");
     this->requestProcessorSetUserFn = (RequestProcessorSetUserFn)dlsym(libHandle, "RequestProcessorSetUser");
+    this->isAIURLFn = (IsAIURLFn)dlsym(libHandle, "RequestProcessorIsAIURL");
     this->captureAIResponseFn = (CaptureAIResponseFn)dlsym(libHandle, "RequestProcessorCaptureAIResponse");
     this->requestProcessorOnEventFn = (RequestProcessorOnEventFn)dlsym(libHandle, "RequestProcessorOnEvent");
     this->requestProcessorGetBlockingModeFn = (RequestProcessorGetBlockingModeFn)dlsym(libHandle, "RequestProcessorGetBlockingMode");
@@ -152,6 +153,10 @@ bool RequestProcessorInstance::SendEvent(EVENT_ID eventId, std::string& output) 
     output = charPtr;
     free(charPtr);
     return true;
+}
+
+bool RequestProcessorInstance::IsAIURL(const std::string& url) const {
+    return requestInitialized && requestProcessor.isAIURLFn && requestProcessor.isAIURLFn(GoCreateString(url));
 }
 
 void RequestProcessorInstance::CaptureAIResponse(const std::string& url, GoString body) {

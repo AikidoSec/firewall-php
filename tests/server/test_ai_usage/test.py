@@ -14,8 +14,8 @@ def run_test():
     usage = heartbeat()['ai']
     assert usage == [{
         'provider': f'http://127.0.0.1:{get_mock_port()}',
-        'model': 'test-model', 'calls': 1,
-        'tokens': {'input': 10, 'output': 5, 'total': 15, 'cacheRead': 0, 'cacheWrite': 0},
+        'model': 'test-model', 'calls': 2,
+        'tokens': {'input': 20, 'output': 10, 'total': 30, 'cacheRead': 0, 'cacheWrite': 0},
     }], usage
 
 

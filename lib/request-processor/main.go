@@ -132,6 +132,12 @@ func RequestProcessorContextInit(instancePtr unsafe.Pointer) (initOk bool) {
 	return context.Init(instancePtr, GoContextCallback)
 }
 
+//export RequestProcessorIsAIURL
+func RequestProcessorIsAIURL(url string) bool {
+	_, usage := ai.ClassifyURL(url)
+	return usage != nil
+}
+
 //export RequestProcessorCaptureAIResponse
 func RequestProcessorCaptureAIResponse(instancePtr unsafe.Pointer, url, body string) {
 	inst := instance.GetInstance(instancePtr)
