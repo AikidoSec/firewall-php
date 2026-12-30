@@ -16,6 +16,7 @@ func SendStartEvent(server *ServerData) {
 			"rate_limit_user_exclusions",
 			"packages",
 			"ai_monitoring",
+			"wildcard_outbound_domains",
 		},
 	}
 
