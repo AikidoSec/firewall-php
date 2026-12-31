@@ -1,9 +1,6 @@
 package context
 
-import (
-	"main/instance"
-	"main/utils"
-)
+import "main/instance"
 
 type Source struct {
 	Name     string
@@ -19,27 +16,35 @@ var SOURCES = []Source{
 }
 
 type candidateKey struct {
-	source string
-	kind   utils.Kind
+	source   string
+	detector any
 }
 
-// InputCandidates reuses the first filtered list for each detector and source throughout the request.
-// Use one filter per kind and exclude only inputs that cannot match any operation.
-func (s Source) InputCandidates(instance *instance.RequestProcessorInstance, kind utils.Kind, isCandidate func(string) bool) []string {
+type InputCandidates[T any] struct {
+	candidate func(string) (T, bool)
+}
+
+// Create one per detector so repeated checks reuse the same candidates.
+// Candidates must be valid for every operation in the request.
+func NewInputCandidates[T any](candidate func(string) (T, bool)) *InputCandidates[T] {
+	return &InputCandidates[T]{candidate: candidate}
+}
+
+func (c *InputCandidates[T]) Get(instance *instance.RequestProcessorInstance, source Source) []T {
 	ctx := GetContext(instance)
-	key := candidateKey{s.Name, kind}
+	key := candidateKey{source.Name, c}
 	if cached, ok := ctx.inputCandidates[key]; ok {
-		return cached
+		return cached.([]T)
 	}
 
-	var candidates []string
-	for input := range s.CacheGet(instance) {
-		if isCandidate(input) {
-			candidates = append(candidates, input)
+	var candidates []T
+	for input := range source.CacheGet(instance) {
+		if candidate, ok := c.candidate(input); ok {
+			candidates = append(candidates, candidate)
 		}
 	}
 	if ctx.inputCandidates == nil {
-		ctx.inputCandidates = make(map[candidateKey][]string)
+		ctx.inputCandidates = make(map[candidateKey]any)
 	}
 	ctx.inputCandidates[key] = candidates
 	return candidates

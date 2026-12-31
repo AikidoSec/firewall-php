@@ -136,6 +136,24 @@ func TestCheckContextForPathTraversal_DefersBodyIndexUntilNeeded(t *testing.T) {
 	}
 }
 
+func TestPathChecksReuseBodyCandidates(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"file":"../notes.txt"}`})
+	defer context.UnloadForUnitTests()
+
+	CheckContextForPathTraversal(instance, "/var/app/a.txt", "fopen", true)
+	ctx := context.GetContext(instance)
+	if ctx.BodyParsedFlattened == nil {
+		t.Fatal("first check did not load the body inputs")
+	}
+
+	// Clear only the body index so a second pass over the inputs would rebuild it.
+	ctx.BodyParsedFlattened = nil
+	CheckContextForPathTraversal(instance, "/var/app/b.txt", "fopen", true)
+	if ctx.BodyParsedFlattened != nil {
+		t.Fatal("second check reloaded the body inputs")
+	}
+}
+
 func TestCheckContextForPathTraversal_ManyCallsOnLargeBody(t *testing.T) {
 	instance := context.LoadForUnitTests(map[string]string{
 		"remoteAddress": "127.0.0.1",
