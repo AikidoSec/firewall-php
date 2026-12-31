@@ -6,13 +6,10 @@ import (
 	"main/instance"
 	"main/utils"
 	zen_internals "main/vulnerabilities/zen-internals"
-	"regexp"
 	"strings"
 )
 
 const maxSQLCandidateScanLength = 1024
-
-var isNumericList = regexp.MustCompile(`^[ ,]*\d[ ,\d]*$`).MatchString
 
 /**
  * This function goes over all the different input types in the context and checks
@@ -53,15 +50,27 @@ func isSQLCandidate(input string) bool {
 	return len(input) > maxSQLCandidateScanLength || !isAlphanumeric(input)
 }
 
-// isAlphanumeric also accepts underscores so the filter skips names like user_id.
+// isAlphanumeric also accepts underscores and numeric lists separated by spaces or commas.
 func isAlphanumeric(input string) bool {
+	var hasDigit, hasLetter, hasSeparator bool
 	for i := 0; i < len(input); i++ {
 		c := input[i]
-		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' {
+		switch {
+		case c >= '0' && c <= '9':
+			hasDigit = true
+			continue
+		case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_':
+			hasLetter = true
+		case c == ' ' || c == ',':
+			hasSeparator = true
+		default:
+			return false
+		}
+		if hasLetter && hasSeparator {
 			return false
 		}
 	}
-	return len(input) > 0
+	return hasDigit || hasLetter
 }
 
 func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
@@ -74,5 +83,5 @@ func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 		return true
 	}
 
-	return isAlphanumeric(lowerInput) || isNumericList(lowerInput)
+	return isAlphanumeric(lowerInput)
 }

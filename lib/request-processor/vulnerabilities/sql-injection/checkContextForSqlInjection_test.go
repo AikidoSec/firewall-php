@@ -13,6 +13,10 @@ func TestIsSQLCandidate(t *testing.T) {
 		want  bool
 	}{
 		{"User_ID42", false},
+		{"1, 2, 3", false},
+		{"123 456", false},
+		{"item_1,2", true},
+		{"1,2a", true},
 		{"\tUser_ID42 ", true},
 		{"O'Reilly", true},
 		{"café", true},
@@ -46,6 +50,9 @@ func TestSkipSQLCheckForNumericLists(t *testing.T) {
 		{",,", false},
 		{"1,\t2", false},
 		{"1, 2.5", false},
+		{"1, 2a", false},
+		{"1_2,3", false},
+		{strings.Repeat("1,", maxSQLCandidateScanLength/2) + "2", true},
 	} {
 		query := "select " + tt.input
 		if got := skipSQLCheck(query, tt.input, len(query)); got != tt.want {
