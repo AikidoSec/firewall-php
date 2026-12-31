@@ -53,7 +53,7 @@ type RequestContextData struct {
 	RouteParamsRaw                *string
 	RouteParamsParsed             *map[string]interface{}
 	RouteParamsParsedFlattened    *map[string]string
-	inputCandidates               map[candidateKey][]string
+	inputCandidates               map[candidateKey]any
 }
 
 func GetServerPID() int32 {

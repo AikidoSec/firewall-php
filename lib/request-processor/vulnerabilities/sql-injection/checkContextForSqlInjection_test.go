@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestIsSQLCandidate(t *testing.T) {
+func TestSQLCandidate(t *testing.T) {
 	for _, tt := range []struct {
 		input string
 		want  bool
@@ -23,8 +23,8 @@ func TestIsSQLCandidate(t *testing.T) {
 		{strings.Repeat("a", maxSQLCandidateScanLength), false},
 		{strings.Repeat("a", maxSQLCandidateScanLength+1), true},
 	} {
-		if got := isSQLCandidate(tt.input); got != tt.want {
-			t.Errorf("isSQLCandidate(%q) = %v, want %v", tt.input, got, tt.want)
+		if got, ok := sqlCandidate(tt.input); ok != tt.want || (ok && got != tt.input) {
+			t.Errorf("sqlCandidate(%q) = (%q, %v), want (%q, %v)", tt.input, got, ok, tt.input, tt.want)
 		}
 	}
 }
@@ -32,7 +32,7 @@ func TestIsSQLCandidate(t *testing.T) {
 func TestSQLCheckSkipsTrimmedInputs(t *testing.T) {
 	const query = "select 'user_id42'"
 	for _, raw := range []string{"", " ' ", "\tUser_ID42 "} {
-		if isSQLCandidate(raw) && !skipSQLCheck(query, helpers.TrimInvisible(raw), len(query)) {
+		if input, ok := sqlCandidate(raw); ok && !skipSQLCheck(query, helpers.TrimInvisible(input), len(query)) {
 			t.Errorf("expected to skip %q", raw)
 		}
 	}
@@ -81,7 +81,7 @@ func TestSQLQueriesReuseBodyCandidates(t *testing.T) {
 
 func TestSQLCandidateCanMatchALaterQuery(t *testing.T) {
 	input := strings.Repeat("x", maxSQLCandidateScanLength) + "'"
-	if !isSQLCandidate(input) {
+	if _, ok := sqlCandidate(input); !ok {
 		t.Fatal("large input was excluded from the request")
 	}
 	short := "select 1"

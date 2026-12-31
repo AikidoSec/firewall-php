@@ -11,6 +11,8 @@ import (
 
 const maxSQLCandidateScanLength = 1024
 
+var sqlInputs = context.NewInputCandidates(sqlCandidate)
+
 /**
  * This function goes over all the different input types in the context and checks
  * if it's a possible SQL Injection, if so the function returns an InterceptorResult
@@ -21,7 +23,7 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
 	for _, source := range context.SOURCES {
-		for _, str := range source.InputCandidates(instance, utils.Sql_injection, isSQLCandidate) {
+		for _, str := range sqlInputs.Get(instance, source) {
 			input := helpers.TrimInvisible(str)
 			if skipSQLCheck(lowerQuery, input, len(trimmedSql)) {
 				continue
@@ -45,9 +47,9 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	return nil
 }
 
-func isSQLCandidate(input string) bool {
+func sqlCandidate(input string) (string, bool) {
 	// Let the per-query length check reject large inputs without scanning their contents.
-	return len(input) > maxSQLCandidateScanLength || !isAlphanumeric(input)
+	return input, len(input) > maxSQLCandidateScanLength || !isAlphanumeric(input)
 }
 
 // isAlphanumeric also accepts underscores and numeric lists separated by spaces or commas.

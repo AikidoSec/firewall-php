@@ -9,8 +9,10 @@ import (
 	"strings"
 )
 
+var pathInputs = context.NewInputCandidates(pathCandidate)
+
 func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, filename string, operation string, checkPathStart bool) *utils.InterceptorResult {
-	if !isPathTraversalCandidate(filename) {
+	if _, ok := pathCandidate(filename); !ok {
 		return nil
 	}
 
@@ -18,7 +20,7 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 	sanitizedPath := SanitizePath(trimmedFilename)
 
 	for _, source := range context.SOURCES {
-		for _, str := range source.InputCandidates(instance, utils.Path_traversal, isPathTraversalCandidate) {
+		for _, str := range pathInputs.Get(instance, source) {
 			trimmedInputString := helpers.TrimInvisible(str)
 			inputString := SanitizePath(trimmedInputString)
 			if detectPathTraversal(sanitizedPath, inputString, checkPathStart) {
@@ -38,10 +40,10 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 	return nil
 }
 
-func isPathTraversalCandidate(input string) bool {
+func pathCandidate(input string) (string, bool) {
 	sanitizedInput := SanitizePath(helpers.TrimInvisible(input))
 	userInput := helpers.ExtractResourceOrOriginal(sanitizedInput)
-	return len(sanitizedInput) > 1 && (containsUnsafePathParts(userInput) || filepath.IsAbs(userInput))
+	return input, len(sanitizedInput) > 1 && (containsUnsafePathParts(userInput) || filepath.IsAbs(userInput))
 }
 
 func SanitizePath(path string) string {
