@@ -1,0 +1,95 @@
+package sql_injection
+
+import (
+	"main/context"
+	"main/helpers"
+	"strings"
+	"testing"
+)
+
+func TestIsSQLCandidate(t *testing.T) {
+	for _, tt := range []struct {
+		input string
+		want  bool
+	}{
+		{"User_ID42", false},
+		{"1, 2, 3", false},
+		{"123 456", false},
+		{"item_1,2", true},
+		{"1,2a", true},
+		{"\tUser_ID42 ", true},
+		{"O'Reilly", true},
+		{"café", true},
+		{strings.Repeat("a", maxSQLCandidateScanLength), false},
+		{strings.Repeat("a", maxSQLCandidateScanLength+1), true},
+	} {
+		if got := isSQLCandidate(tt.input); got != tt.want {
+			t.Errorf("isSQLCandidate(%q) = %v, want %v", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestSQLCheckSkipsTrimmedInputs(t *testing.T) {
+	const query = "select 'user_id42'"
+	for _, raw := range []string{"", " ' ", "\tUser_ID42 "} {
+		if isSQLCandidate(raw) && !skipSQLCheck(query, helpers.TrimInvisible(raw), len(query)) {
+			t.Errorf("expected to skip %q", raw)
+		}
+	}
+}
+
+func TestSkipSQLCheckForNumericLists(t *testing.T) {
+	for _, tt := range []struct {
+		input string
+		want  bool
+	}{
+		{"1,2,3", true},
+		{"1, 2, 3", true},
+		{"123 456", true},
+		{",1,,", true},
+		{",,", false},
+		{"1,\t2", false},
+		{"1, 2.5", false},
+		{"1, 2a", false},
+		{"1_2,3", false},
+		{strings.Repeat("1,", maxSQLCandidateScanLength/2) + "2", true},
+	} {
+		query := "select " + tt.input
+		if got := skipSQLCheck(query, tt.input, len(query)); got != tt.want {
+			t.Errorf("skipSQLCheck(%q) = %v, want %v", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestSQLQueriesReuseBodyCandidates(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"id":"12345","email":"a@b.c"}`})
+	defer context.UnloadForUnitTests()
+
+	CheckContextForSqlInjection(instance, "SELECT 1", "query", "mysql")
+	ctx := context.GetContext(instance)
+	if ctx.BodyParsedFlattened == nil {
+		t.Fatal("first query did not load the body inputs")
+	}
+
+	// Clear only the body index so a second pass over the inputs would rebuild it.
+	ctx.BodyParsedFlattened = nil
+	CheckContextForSqlInjection(instance, "SELECT 2", "query", "mysql")
+	if ctx.BodyParsedFlattened != nil {
+		t.Fatal("second query reloaded the body inputs")
+	}
+}
+
+func TestSQLCandidateCanMatchALaterQuery(t *testing.T) {
+	input := strings.Repeat("x", maxSQLCandidateScanLength) + "'"
+	if !isSQLCandidate(input) {
+		t.Fatal("large input was excluded from the request")
+	}
+	short := "select 1"
+	if !skipSQLCheck(short, input, len(short)) {
+		t.Fatal("expected to skip an input longer than the query")
+	}
+	long := "select '" + input + "'"
+	if skipSQLCheck(long, input, len(long)) {
+		t.Fatal("expected to inspect the input in the longer query")
+	}
+}

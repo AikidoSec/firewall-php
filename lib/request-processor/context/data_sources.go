@@ -23,8 +23,8 @@ type candidateKey struct {
 	kind   utils.Kind
 }
 
-// InputCandidates caches filtered inputs per detector and source for the duration of the request.
-// Use one filter per kind that depends only on the input string.
+// InputCandidates reuses the first filtered list for each detector and source throughout the request.
+// Use one filter per kind and exclude only inputs that cannot match any operation.
 func (s Source) InputCandidates(instance *instance.RequestProcessorInstance, kind utils.Kind, isCandidate func(string) bool) []string {
 	ctx := GetContext(instance)
 	key := candidateKey{s.Name, kind}

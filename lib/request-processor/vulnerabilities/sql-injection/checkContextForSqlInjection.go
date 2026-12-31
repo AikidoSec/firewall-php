@@ -6,14 +6,10 @@ import (
 	"main/instance"
 	"main/utils"
 	zen_internals "main/vulnerabilities/zen-internals"
-	"regexp"
 	"strings"
 )
 
-var (
-	isAlphanumeric = regexp.MustCompile(`^[a-zA-Z0-9_]+$`).MatchString
-	isAllDigits    = regexp.MustCompile(`^\d+$`).MatchString
-)
+const maxSQLCandidateScanLength = 1024
 
 /**
  * This function goes over all the different input types in the context and checks
@@ -25,7 +21,7 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
 	for _, source := range context.SOURCES {
-		for str, path := range source.CacheGet(instance) {
+		for _, str := range source.InputCandidates(instance, utils.Sql_injection, isSQLCandidate) {
 			input := helpers.TrimInvisible(str)
 			if skipSQLCheck(lowerQuery, input, len(trimmedSql)) {
 				continue
@@ -36,7 +32,7 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 					Operation:     operation,
 					Kind:          utils.Sql_injection,
 					Source:        source.Name,
-					PathToPayload: path,
+					PathToPayload: source.CacheGet(instance)[str],
 					Metadata: map[string]string{
 						"sql":     sql,
 						"dialect": dialect,
@@ -49,6 +45,34 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	return nil
 }
 
+func isSQLCandidate(input string) bool {
+	// Let the per-query length check reject large inputs without scanning their contents.
+	return len(input) > maxSQLCandidateScanLength || !isAlphanumeric(input)
+}
+
+// isAlphanumeric also accepts underscores and numeric lists separated by spaces or commas.
+func isAlphanumeric(input string) bool {
+	var hasDigit, hasLetter, hasSeparator bool
+	for i := 0; i < len(input); i++ {
+		c := input[i]
+		switch {
+		case c >= '0' && c <= '9':
+			hasDigit = true
+			continue
+		case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_':
+			hasLetter = true
+		case c == ' ' || c == ',':
+			hasSeparator = true
+		default:
+			return false
+		}
+		if hasLetter && hasSeparator {
+			return false
+		}
+	}
+	return hasDigit || hasLetter
+}
+
 func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 	if len(input) <= 1 || len(input) > queryLength {
 		return true
@@ -59,11 +83,5 @@ func skipSQLCheck(lowerQuery, input string, queryLength int) bool {
 		return true
 	}
 
-	if isAlphanumeric(lowerInput) {
-		return true
-	}
-
-	// Check if user input is a valid comma-separated list of numbers
-	cleanedInputForList := strings.ReplaceAll(strings.ReplaceAll(lowerInput, " ", ""), ",", "")
-	return isAllDigits(cleanedInputForList)
+	return isAlphanumeric(lowerInput)
 }
