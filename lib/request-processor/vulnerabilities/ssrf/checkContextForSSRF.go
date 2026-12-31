@@ -24,18 +24,17 @@ func CheckContextForSSRF(instance *instance.RequestProcessorInstance, hostname s
 	host := destination.Hostname()
 
 	for _, source := range context.SOURCES {
-		mapss := source.CacheGet(instance)
-
-		for str, path := range mapss {
-			trimmedInputString := helpers.TrimInvisible(str)
-			if findHostnameInUserInput(trimmedInputString, host, port) {
+		candidates := ssrfInputs.Get(instance, source)
+		for i := range candidates {
+			candidate := &candidates[i]
+			if candidate.matches(host, port) {
 				interceptorResult := utils.InterceptorResult{
 					Operation:     operation,
 					Kind:          utils.Ssrf,
 					Source:        source.Name,
-					PathToPayload: path,
+					PathToPayload: source.CacheGet(instance)[candidate.input],
 					Metadata:      getMetadataForSSRFAttack(hostname, port),
-					Payload:       str,
+					Payload:       candidate.input,
 				}
 
 				if containsPrivateIPAddress(trimmedHostname) {
