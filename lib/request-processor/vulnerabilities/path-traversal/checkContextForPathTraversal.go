@@ -42,8 +42,12 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 
 func pathCandidate(input string) (string, bool) {
 	sanitizedInput := SanitizePath(helpers.TrimInvisible(input))
+	if len(sanitizedInput) <= 1 {
+		return input, false
+	}
+
 	userInput := helpers.ExtractResourceOrOriginal(sanitizedInput)
-	return input, len(sanitizedInput) > 1 && (containsUnsafePathParts(userInput) || filepath.IsAbs(userInput))
+	return input, containsUnsafePathParts(userInput) || filepath.IsAbs(userInput)
 }
 
 func SanitizePath(path string) string {

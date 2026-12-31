@@ -24,7 +24,7 @@ type InputCandidates[T any] struct {
 	candidate func(string) (T, bool)
 }
 
-// Create one per detector. Its address identifies the cached list for each source.
+// Create one per detector so repeated checks reuse the same candidates.
 // Candidates must be valid for every operation in the request.
 func NewInputCandidates[T any](candidate func(string) (T, bool)) *InputCandidates[T] {
 	return &InputCandidates[T]{candidate: candidate}
