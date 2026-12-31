@@ -1,6 +1,7 @@
 package sql_injection
 
 import (
+	"main/context"
 	"main/helpers"
 	"strings"
 	"testing"
@@ -33,12 +34,41 @@ func TestSQLCheckSkipsTrimmedInputs(t *testing.T) {
 	}
 }
 
-func TestNumericInputsReachSQLDetector(t *testing.T) {
-	const query = "select * from users where id in (1, 2, 3) and phone = '123 456'"
-	for _, input := range []string{"1, 2, 3", "123 456"} {
-		if !isSQLCandidate(input) || skipSQLCheck(query, input, len(query)) {
-			t.Errorf("expected the SQL detector to inspect %q", input)
+func TestSkipSQLCheckForNumericLists(t *testing.T) {
+	for _, tt := range []struct {
+		input string
+		want  bool
+	}{
+		{"1,2,3", true},
+		{"1, 2, 3", true},
+		{"123 456", true},
+		{",1,,", true},
+		{",,", false},
+		{"1,\t2", false},
+		{"1, 2.5", false},
+	} {
+		query := "select " + tt.input
+		if got := skipSQLCheck(query, tt.input, len(query)); got != tt.want {
+			t.Errorf("skipSQLCheck(%q) = %v, want %v", tt.input, got, tt.want)
 		}
+	}
+}
+
+func TestSQLQueriesReuseBodyCandidates(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"id":"12345","email":"a@b.c"}`})
+	defer context.UnloadForUnitTests()
+
+	CheckContextForSqlInjection(instance, "SELECT 1", "query", "mysql")
+	ctx := context.GetContext(instance)
+	if ctx.BodyParsedFlattened == nil {
+		t.Fatal("first query did not load the body inputs")
+	}
+
+	// Clear only the body index so a second pass over the inputs would rebuild it.
+	ctx.BodyParsedFlattened = nil
+	CheckContextForSqlInjection(instance, "SELECT 2", "query", "mysql")
+	if ctx.BodyParsedFlattened != nil {
+		t.Fatal("second query reloaded the body inputs")
 	}
 }
 
