@@ -65,17 +65,19 @@ func TestSQLQueriesReuseBodyCandidates(t *testing.T) {
 	instance := context.LoadForUnitTests(map[string]string{"body": `{"id":"12345","email":"a@b.c"}`})
 	defer context.UnloadForUnitTests()
 
-	CheckContextForSqlInjection(instance, "SELECT 1", "query", "mysql")
-	ctx := context.GetContext(instance)
-	if ctx.BodyParsedFlattened == nil {
-		t.Fatal("first query did not load the body inputs")
-	}
+	original := sqlInputs
+	defer func() { sqlInputs = original }()
+	calls := 0
+	sqlInputs = context.NewInputCandidates(func(input string) (string, bool) {
+		calls++
+		return sqlCandidate(input)
+	})
 
-	// Clear only the body index so a second pass over the inputs would rebuild it.
-	ctx.BodyParsedFlattened = nil
+	CheckContextForSqlInjection(instance, "SELECT 1", "query", "mysql")
+	first := calls
 	CheckContextForSqlInjection(instance, "SELECT 2", "query", "mysql")
-	if ctx.BodyParsedFlattened != nil {
-		t.Fatal("second query reloaded the body inputs")
+	if first == 0 || calls != first {
+		t.Fatalf("expected one pass over inputs, got %d calls then %d more", first, calls-first)
 	}
 }
 

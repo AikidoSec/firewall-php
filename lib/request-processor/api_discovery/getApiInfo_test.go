@@ -59,7 +59,8 @@ func TestRequestSizeForSchema(t *testing.T) {
 			server.AikidoConfig.CollectApiSchema = true
 
 			spec := GetApiInfo(inst, server)
-			assert.Equal(t, tc.wantBody, context.GetContext(inst).BodyRaw != nil)
+			loaded, _ := context.GetBodyStateForUnitTests(inst)
+			assert.Equal(t, tc.wantBody, loaded)
 			if tc.wantSpec {
 				require.NotNil(t, spec)
 				assert.Equal(t, tc.wantBody, spec.Body != nil)
@@ -68,7 +69,14 @@ func TestRequestSizeForSchema(t *testing.T) {
 			} else {
 				assert.Nil(t, spec)
 			}
-			assert.Equal(t, ".last", context.GetBodyParsedFlattened(inst)["two"])
+			var bodyPath string
+			for input := range context.Inputs(inst) {
+				if input.Source == "body" && input.Value == "two" {
+					bodyPath = context.InputPath(input)
+					break
+				}
+			}
+			assert.Equal(t, ".last", bodyPath)
 		})
 	}
 }

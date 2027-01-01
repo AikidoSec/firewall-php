@@ -24,8 +24,7 @@ func BenchmarkSQLInputCandidates(b *testing.B) {
 	for _, n := range []int{1, 5, 10, 20} {
 		b.Run(fmt.Sprintf("%d_queries", n), func(b *testing.B) {
 			for b.Loop() {
-				context.Clear(instance)
-				context.GetContext(instance).BodyParsedFlattened = &inputs
+				context.ResetWithBodyIndexForUnitTests(instance, inputs)
 				for _, query := range queries[:n] {
 					if CheckContextForSqlInjection(instance, query, "query", "mysql") != nil {
 						b.Fatal("unexpected detection")

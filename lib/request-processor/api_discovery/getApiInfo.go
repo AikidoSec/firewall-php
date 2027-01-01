@@ -19,7 +19,7 @@ func GetApiInfo(instance *instance.RequestProcessorInstance, server *ServerData)
 		return nil
 	}
 
-	headers := context.GetHeadersParsed(instance)
+	headers := context.Headers.Parsed(instance)
 	contentLength, _ := headers["content_length"].(string)
 	bodyBytes, err := strconv.ParseUint(strings.Trim(contentLength, " \t"), 10, 64)
 	if bodyBytes > maxBodyBytesForSchema {
@@ -30,9 +30,9 @@ func GetApiInfo(instance *instance.RequestProcessorInstance, server *ServerData)
 	var queryInfo *protos.DataSchema
 	var body map[string]interface{}
 	if err == nil && bodyBytes > 0 {
-		body = context.GetBodyParsed(instance)
+		body = context.Body.Parsed(instance)
 	}
-	query := context.GetQueryParsed(instance)
+	query := context.Query.Parsed(instance)
 
 	// Check body data
 	if body != nil && isObject(body) && len(body) > 0 {

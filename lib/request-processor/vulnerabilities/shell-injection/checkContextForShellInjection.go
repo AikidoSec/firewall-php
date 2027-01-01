@@ -9,22 +9,18 @@ import (
 
 func CheckContextForShellInjection(instance *instance.RequestProcessorInstance, command string, operation string) *utils.InterceptorResult {
 	trimmedCommand := helpers.TrimInvisible(command)
-	for _, source := range context.SOURCES {
-		mapss := source.CacheGet(instance)
-
-		for str, path := range mapss {
-			trimmedInputString := helpers.TrimInvisible(str)
-			if detectShellInjection(trimmedCommand, trimmedInputString) {
-				return &utils.InterceptorResult{
-					Operation:     operation,
-					Kind:          utils.Shell_injection,
-					Source:        source.Name,
-					PathToPayload: path,
-					Metadata: map[string]string{
-						"command": command,
-					},
-					Payload: str,
-				}
+	for input := range context.Inputs(instance) {
+		trimmedInputString := helpers.TrimInvisible(input.Value)
+		if detectShellInjection(trimmedCommand, trimmedInputString) {
+			return &utils.InterceptorResult{
+				Operation:     operation,
+				Kind:          utils.Shell_injection,
+				Source:        input.Source,
+				PathToPayload: context.InputPath(input),
+				Metadata: map[string]string{
+					"command": command,
+				},
+				Payload: input.Value,
 			}
 		}
 	}
