@@ -3,6 +3,7 @@ package sql_injection
 import (
 	"main/context"
 	"main/helpers"
+	"main/utils"
 	"strings"
 	"testing"
 )
@@ -76,6 +77,69 @@ func TestSQLQueriesReuseBodyCandidates(t *testing.T) {
 	CheckContextForSqlInjection(instance, "SELECT 2", "query", "mysql")
 	if ctx.BodyParsedFlattened != nil {
 		t.Fatal("second query reloaded the body inputs")
+	}
+}
+
+func TestSQLQueryCacheIsRequestScoped(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"email":"a@b.c"}`})
+	defer context.UnloadForUnitTests()
+
+	const query = "SELECT 'other@example.com'"
+	key := sqlQuery{query, int(utils.MySQL)}
+	CheckContextForSqlInjection(instance, query, "query", "mysql")
+	ctx := context.GetContext(instance)
+	if !sqlCache.For(instance).Missed(key) {
+		t.Fatal("expected to cache the query without matching inputs")
+	}
+
+	context.Clear(instance)
+	context.TestContext["body"] = `{"email":"other@example.com"}`
+	CheckContextForSqlInjection(instance, query, "query", "mysql")
+	if ctx.BodyParsedFlattened == nil {
+		t.Fatal("the query should be checked against the new request's inputs")
+	}
+	if !sqlCache.For(instance).Missed(key) {
+		t.Fatal("a matching input should still allow caching when no attack was reported")
+	}
+}
+
+func TestSQLCacheSeparatesDialects(t *testing.T) {
+	instance := context.LoadForUnitTests(nil)
+	defer context.UnloadForUnitTests()
+
+	const sql = "SELECT 1"
+	cache := sqlCache.For(instance)
+	cache.RememberMiss(sqlQuery{sql, int(utils.MySQL)})
+	CheckContextForSqlInjection(instance, sql, "query", "postgres")
+	if !cache.Missed(sqlQuery{sql, int(utils.PostgreSQL)}) {
+		t.Fatal("PostgreSQL reused a MySQL result")
+	}
+}
+
+func TestCachedSQLQuerySkipsInputSearch(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"email":"a@b.c"}`})
+	defer context.UnloadForUnitTests()
+
+	ctx := context.GetContext(instance)
+	sqlCache.For(instance).RememberMiss(sqlQuery{"SELECT 1", int(utils.MySQL)})
+	CheckContextForSqlInjection(instance, "SELECT 1", "query", "mysql")
+	if ctx.BodyParsedFlattened != nil {
+		t.Fatal("a cached query should not load the body")
+	}
+}
+
+func TestSQLQueryCacheLengthLimit(t *testing.T) {
+	instance := context.LoadForUnitTests(nil)
+	defer context.UnloadForUnitTests()
+
+	query := strings.Repeat("x", maxCachedSQLQueryLength)
+	CheckContextForSqlInjection(instance, query, "query", "mysql")
+	if !sqlCache.For(instance).Missed(sqlQuery{query, int(utils.MySQL)}) {
+		t.Fatal("query at the length limit was not cached")
+	}
+	CheckContextForSqlInjection(instance, query+"x", "query", "mysql")
+	if sqlCache.For(instance).Missed(sqlQuery{query + "x", int(utils.MySQL)}) {
+		t.Fatal("oversized query was cached")
 	}
 }
 

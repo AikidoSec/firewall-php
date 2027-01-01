@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var pathInputs = context.NewInputCandidates(pathCandidate)
+var pathCache = context.NewDetectorCache[string](pathCandidate)
 
 func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, filename string, operation string, checkPathStart bool) *utils.InterceptorResult {
 	if _, ok := pathCandidate(filename); !ok {
@@ -19,8 +19,9 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 	trimmedFilename := helpers.TrimInvisible(filename)
 	sanitizedPath := SanitizePath(trimmedFilename)
 
+	cache := pathCache.For(instance)
 	for _, source := range context.SOURCES {
-		for _, str := range pathInputs.Get(instance, source) {
+		for _, str := range cache.Inputs(source) {
 			trimmedInputString := helpers.TrimInvisible(str)
 			inputString := SanitizePath(trimmedInputString)
 			if detectPathTraversal(sanitizedPath, inputString, checkPathStart) {
