@@ -22,7 +22,7 @@ type DetectorCache[K comparable, T any] struct {
 }
 
 // Create one cache per detector. Candidates must be valid for every operation
-// in the request, and the key must distinguish operations that can match different inputs.
+// in the request. Include everything that can change the detection result in the key.
 func NewDetectorCache[K comparable, T any](candidate func(string) (T, bool)) *DetectorCache[K, T] {
 	return &DetectorCache[K, T]{candidate: candidate}
 }
