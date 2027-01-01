@@ -79,6 +79,52 @@ func TestSQLQueriesReuseBodyCandidates(t *testing.T) {
 	}
 }
 
+func TestSQLQueryCacheIsRequestScoped(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"email":"a@b.c"}`})
+	defer context.UnloadForUnitTests()
+
+	const query = "SELECT 'other@example.com'"
+	CheckContextForSqlInjection(instance, query, "query", "mysql")
+	ctx := context.GetContext(instance)
+	if !sqlCache.For(instance).Missed(query) {
+		t.Fatal("expected to cache the query without matching inputs")
+	}
+
+	context.Clear(instance)
+	context.TestContext["body"] = `{"email":"other@example.com"}`
+	CheckContextForSqlInjection(instance, query, "query", "mysql")
+	if ctx.BodyParsedFlattened == nil || sqlCache.For(instance).Missed(query) {
+		t.Fatal("a query matching the new request's input must be checked each time")
+	}
+}
+
+func TestCachedSQLQuerySkipsInputSearch(t *testing.T) {
+	instance := context.LoadForUnitTests(map[string]string{"body": `{"email":"a@b.c"}`})
+	defer context.UnloadForUnitTests()
+
+	ctx := context.GetContext(instance)
+	sqlCache.For(instance).RememberMiss("SELECT 1")
+	CheckContextForSqlInjection(instance, "SELECT 1", "query", "mysql")
+	if ctx.BodyParsedFlattened != nil {
+		t.Fatal("a cached query should not load the body")
+	}
+}
+
+func TestSQLQueryCacheLengthLimit(t *testing.T) {
+	instance := context.LoadForUnitTests(nil)
+	defer context.UnloadForUnitTests()
+
+	query := strings.Repeat("x", maxCachedSQLQueryLength)
+	CheckContextForSqlInjection(instance, query, "query", "mysql")
+	if !sqlCache.For(instance).Missed(query) {
+		t.Fatal("query at the length limit was not cached")
+	}
+	CheckContextForSqlInjection(instance, query+"x", "query", "mysql")
+	if sqlCache.For(instance).Missed(query + "x") {
+		t.Fatal("oversized query was cached")
+	}
+}
+
 func TestSQLCandidateCanMatchALaterQuery(t *testing.T) {
 	input := strings.Repeat("x", maxSQLCandidateScanLength) + "'"
 	if _, ok := sqlCandidate(input); !ok {

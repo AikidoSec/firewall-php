@@ -9,26 +9,37 @@ import (
 	"strings"
 )
 
-const maxSQLCandidateScanLength = 1024
+const (
+	maxSQLCandidateScanLength = 1024
+	maxCachedSQLQueryLength   = 4096
+)
 
-var sqlInputs = context.NewInputCandidates(sqlCandidate)
+var sqlCache = context.NewDetectorCache[string](sqlCandidate)
 
 /**
  * This function goes over all the different input types in the context and checks
  * if it's a possible SQL Injection, if so the function returns an InterceptorResult
  */
 func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sql string, operation string, dialect string) *utils.InterceptorResult {
+	cache := sqlCache.For(instance)
+	cacheable := len(sql) <= maxCachedSQLQueryLength
+	if cacheable && cache.Missed(sql) {
+		return nil
+	}
+
 	trimmedSql := helpers.TrimInvisible(sql)
 	lowerQuery := strings.ToLower(trimmedSql)
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
 	for _, source := range context.SOURCES {
-		for _, str := range sqlInputs.Get(instance, source) {
+		for _, str := range cache.Inputs(source) {
 			input := helpers.TrimInvisible(str)
 			if skipSQLCheck(lowerQuery, input, len(trimmedSql)) {
 				continue
 			}
 
+			// A matching input needs a fresh check if the SQL dialect changes.
+			cacheable = false
 			if zen_internals.DetectSQLInjection(trimmedSql, input, dialectId) == 1 {
 				return &utils.InterceptorResult{
 					Operation:     operation,
@@ -43,6 +54,9 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 				}
 			}
 		}
+	}
+	if cacheable {
+		cache.RememberMiss(sql)
 	}
 	return nil
 }
