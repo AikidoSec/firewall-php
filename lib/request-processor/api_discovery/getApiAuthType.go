@@ -34,7 +34,7 @@ var commonAuthCookieNames = append([]string{
 func GetApiAuthType(instance *instance.RequestProcessorInstance) []*protos.APIAuthType {
 	var result []*protos.APIAuthType
 
-	headers := context.GetHeadersParsed(instance)
+	headers := context.Headers.Parsed(instance)
 
 	// Check the Authorization header
 	authHeader, authHeaderExists := headers["authorization"].(string)
@@ -85,8 +85,8 @@ func getPhpHttpHeaderEquivalent(apiKey string) string {
 func findApiKeys(instance *instance.RequestProcessorInstance) []*protos.APIAuthType {
 	var result []*protos.APIAuthType
 
-	headers := context.GetHeadersParsed(instance)
-	cookies := context.GetCookiesParsed(instance)
+	headers := context.Headers.Parsed(instance)
+	cookies := context.Cookies.Parsed(instance)
 	for header_index, header := range commonApiKeyHeaderNames {
 		if value, exists := headers[getPhpHttpHeaderEquivalent(header)]; exists && value != "" {
 			result = append(result, &protos.APIAuthType{

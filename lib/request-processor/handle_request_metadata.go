@@ -29,7 +29,7 @@ func OnPostRequest(instance *instance.RequestProcessorInstance) string {
 		return ""
 	}
 
-	scanner := webscanner.IsWebScanner(method, route, context.GetQueryParsed(instance))
+	scanner := webscanner.IsWebScanner(method, route, context.Query.Parsed(instance))
 	discover := utils.ShouldDiscoverRoute(status, route, method)
 	limited := context.IsEndpointRateLimited(instance)
 	if !scanner && !discover && !limited {

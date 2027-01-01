@@ -4,7 +4,6 @@ package context
 import "C"
 import (
 	"main/aikido_types"
-	"main/helpers"
 	"main/instance"
 	"main/log"
 	"main/utils"
@@ -19,32 +18,6 @@ import (
 	This allows to copy data from PHP only once per request and only when needed.
 */
 
-type ParseFunction func(string) map[string]interface{}
-
-func ContextSetMap(instance *instance.RequestProcessorInstance, contextId int, rawDataPtr **string, parsedPtr **map[string]interface{}, stringsPtr **map[string]string, parseFunc ParseFunction) {
-	if stringsPtr != nil && *stringsPtr != nil {
-		return
-	}
-
-	c := GetContext(instance)
-	if c.Callback == nil {
-		return
-	}
-
-	contextData := c.Callback(instance, contextId)
-	if rawDataPtr != nil {
-		*rawDataPtr = &contextData
-	}
-	if parsedPtr != nil {
-		parsed := parseFunc(contextData)
-		*parsedPtr = &parsed
-		if stringsPtr != nil {
-			strings := helpers.ExtractStringsFromUserInput(parsed)
-			*stringsPtr = &strings
-		}
-	}
-}
-
 func ContextSetString(instance *instance.RequestProcessorInstance, context_id int, m **string) {
 	if *m != nil {
 		return
@@ -57,62 +30,6 @@ func ContextSetString(instance *instance.RequestProcessorInstance, context_id in
 
 	temp := c.Callback(instance, context_id)
 	*m = &temp
-}
-
-func ContextSetBodyRaw(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	ContextSetString(instance, C.CONTEXT_BODY, &c.BodyRaw)
-}
-
-func ContextSetBody(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	if c.BodyParsed == nil {
-		ContextSetBodyRaw(instance)
-		if c.BodyRaw != nil {
-			parsed := utils.ParseBody(*c.BodyRaw)
-			c.BodyParsed = &parsed
-		}
-	}
-}
-
-func ContextSetBodyIndex(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	if c.BodyParsedFlattened != nil {
-		return
-	}
-	if c.BodyParsed == nil {
-		ContextSetBodyRaw(instance)
-		if c.BodyRaw == nil {
-			return
-		}
-		if index, ok := helpers.IndexJSONBody(*c.BodyRaw); ok {
-			c.BodyParsedFlattened = &index
-			return
-		}
-		ContextSetBody(instance)
-	}
-	index := helpers.ExtractStringsFromUserInput(*c.BodyParsed)
-	c.BodyParsedFlattened = &index
-}
-
-func ContextSetQuery(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	ContextSetMap(instance, C.CONTEXT_QUERY, nil, &c.QueryParsed, &c.QueryParsedFlattened, utils.ParseQuery)
-}
-
-func ContextSetCookies(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	ContextSetMap(instance, C.CONTEXT_COOKIES, nil, &c.CookiesParsed, &c.CookiesParsedFlattened, utils.ParseCookies)
-}
-
-func ContextSetHeaders(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	ContextSetMap(instance, C.CONTEXT_HEADERS, nil, &c.HeadersParsed, &c.HeadersParsedFlattened, utils.ParseHeaders)
-}
-
-func ContextSetRouteParams(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	ContextSetMap(instance, C.CONTEXT_ROUTE, &c.RouteParamsRaw, &c.RouteParamsParsed, &c.RouteParamsParsedFlattened, utils.ParseRouteParams)
 }
 
 func ContextSetStatusCode(instance *instance.RequestProcessorInstance) {
@@ -130,11 +47,6 @@ func ContextSetStatusCode(instance *instance.RequestProcessorInstance) {
 		return
 	}
 	c.StatusCode = &status_code
-}
-
-func ContextSetRoute(instance *instance.RequestProcessorInstance) {
-	c := GetContext(instance)
-	ContextSetString(instance, C.CONTEXT_ROUTE, &c.Route)
 }
 
 func ContextSetParsedRoute(instance *instance.RequestProcessorInstance) {

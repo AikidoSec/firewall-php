@@ -22,25 +22,23 @@ func CheckContextForSqlInjection(instance *instance.RequestProcessorInstance, sq
 	lowerQuery := strings.ToLower(trimmedSql)
 	dialectId := utils.GetSqlDialectFromString(dialect)
 
-	for _, source := range context.SOURCES {
-		for _, str := range sqlInputs.Get(instance, source) {
-			input := helpers.TrimInvisible(str)
-			if skipSQLCheck(lowerQuery, input, len(trimmedSql)) {
-				continue
-			}
+	for input := range sqlInputs.All(instance) {
+		trimmedInput := helpers.TrimInvisible(input.Value)
+		if skipSQLCheck(lowerQuery, trimmedInput, len(trimmedSql)) {
+			continue
+		}
 
-			if zen_internals.DetectSQLInjection(trimmedSql, input, dialectId) == 1 {
-				return &utils.InterceptorResult{
-					Operation:     operation,
-					Kind:          utils.Sql_injection,
-					Source:        source.Name,
-					PathToPayload: source.CacheGet(instance)[str],
-					Metadata: map[string]string{
-						"sql":     sql,
-						"dialect": dialect,
-					},
-					Payload: str,
-				}
+		if zen_internals.DetectSQLInjection(trimmedSql, trimmedInput, dialectId) == 1 {
+			return &utils.InterceptorResult{
+				Operation:     operation,
+				Kind:          utils.Sql_injection,
+				Source:        input.Source,
+				PathToPayload: context.InputPath(input),
+				Metadata: map[string]string{
+					"sql":     sql,
+					"dialect": dialect,
+				},
+				Payload: input.Value,
 			}
 		}
 	}

@@ -23,46 +23,42 @@ func CheckContextForSSRF(instance *instance.RequestProcessorInstance, hostname s
 	}
 	host := destination.Hostname()
 
-	for _, source := range context.SOURCES {
-		mapss := source.CacheGet(instance)
-
-		for str, path := range mapss {
-			trimmedInputString := helpers.TrimInvisible(str)
-			if findHostnameInUserInput(trimmedInputString, host, port) {
-				interceptorResult := utils.InterceptorResult{
-					Operation:     operation,
-					Kind:          utils.Ssrf,
-					Source:        source.Name,
-					PathToPayload: path,
-					Metadata:      getMetadataForSSRFAttack(hostname, port),
-					Payload:       str,
-				}
-
-				if containsPrivateIPAddress(trimmedHostname) {
-					// Hostname was found in user input and is actually a private IP address (http://127.0.0.1) -> SSRF
-					interceptorResult.Metadata["isPrivateIp"] = "true"
-					return &interceptorResult
-				}
-
-				resolvedIpStatus := getResolvedIpStatusForHostname(instance, trimmedHostname)
-				if resolvedIpStatus != nil {
-					interceptorResult.Metadata["resolvedIp"] = resolvedIpStatus.ip
-					if resolvedIpStatus.isIMDS {
-						// Hostname was found in user input and it resolves to an IMDS IP address -> SSRF
-						interceptorResult.Metadata["isIMDSIp"] = "true"
-					}
-					if resolvedIpStatus.isPrivate {
-						// Hostname was found in user input and it resolves to a private IP address -> SSRF
-						interceptorResult.Metadata["isPrivateIp"] = "true"
-					}
-					return &interceptorResult
-				}
-
-				// Hostname matched in the user input but we did not managed to determine if it's a SSRF attack at this point.
-				// Storing the matching information (interceptor result) in order to use it once the request completes,
-				// as at that point we might have more information to determine if SSRF or not.
-				context.EventContextSetCurrentSsrfInterceptorResult(instance, &interceptorResult)
+	for input := range context.Inputs(instance) {
+		trimmedInputString := helpers.TrimInvisible(input.Value)
+		if findHostnameInUserInput(trimmedInputString, host, port) {
+			interceptorResult := utils.InterceptorResult{
+				Operation:     operation,
+				Kind:          utils.Ssrf,
+				Source:        input.Source,
+				PathToPayload: context.InputPath(input),
+				Metadata:      getMetadataForSSRFAttack(hostname, port),
+				Payload:       input.Value,
 			}
+
+			if containsPrivateIPAddress(trimmedHostname) {
+				// Hostname was found in user input and is actually a private IP address (http://127.0.0.1) -> SSRF
+				interceptorResult.Metadata["isPrivateIp"] = "true"
+				return &interceptorResult
+			}
+
+			resolvedIpStatus := getResolvedIpStatusForHostname(instance, trimmedHostname)
+			if resolvedIpStatus != nil {
+				interceptorResult.Metadata["resolvedIp"] = resolvedIpStatus.ip
+				if resolvedIpStatus.isIMDS {
+					// Hostname was found in user input and it resolves to an IMDS IP address -> SSRF
+					interceptorResult.Metadata["isIMDSIp"] = "true"
+				}
+				if resolvedIpStatus.isPrivate {
+					// Hostname was found in user input and it resolves to a private IP address -> SSRF
+					interceptorResult.Metadata["isPrivateIp"] = "true"
+				}
+				return &interceptorResult
+			}
+
+			// Hostname matched in the user input but we did not managed to determine if it's a SSRF attack at this point.
+			// Storing the matching information (interceptor result) in order to use it once the request completes,
+			// as at that point we might have more information to determine if SSRF or not.
+			context.EventContextSetCurrentSsrfInterceptorResult(instance, &interceptorResult)
 		}
 	}
 	return nil

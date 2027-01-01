@@ -21,7 +21,6 @@ type RequestContextData struct {
 	instance                      *instance.RequestProcessorInstance // CACHED: Instance pointer for fast access
 	Callback                      CallbackFunction                   // callback to access data from the PHP layer (C++ extension) about the current request and current event
 	Method                        *string
-	Route                         *string
 	RouteParsed                   *string
 	URL                           *string
 	StatusCode                    *int
@@ -41,19 +40,7 @@ type RequestContextData struct {
 	UserName                      string
 	customEventsTracked           int
 	customEventLimitWarningLogged bool
-	BodyRaw                       *string
-	BodyParsed                    *map[string]interface{}
-	BodyParsedFlattened           *map[string]string
-	QueryParsed                   *map[string]interface{}
-	QueryParsedFlattened          *map[string]string
-	CookiesParsed                 *map[string]interface{}
-	CookiesParsedFlattened        *map[string]string
-	HeadersParsed                 *map[string]interface{}
-	HeadersParsedFlattened        *map[string]string
-	RouteParamsRaw                *string
-	RouteParamsParsed             *map[string]interface{}
-	RouteParamsParsedFlattened    *map[string]string
-	inputCandidates               map[candidateKey]any
+	inputs                        [len(sources)]inputSource
 }
 
 func GetServerPID() int32 {
@@ -125,8 +112,7 @@ func GetMethod(instance *instance.RequestProcessorInstance) string {
 }
 
 func GetRoute(instance *instance.RequestProcessorInstance) string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetRoute, &ctx.Route)
+	return RouteParams.Raw(instance)
 }
 
 func GetIp(instance *instance.RequestProcessorInstance) string {
@@ -172,16 +158,6 @@ func GetRateLimitGroup(instance *instance.RequestProcessorInstance) string {
 	return GetFromCache(instance, ContextSetRateLimitGroup, &ctx.RateLimitGroup)
 }
 
-func GetQueryParsed(instance *instance.RequestProcessorInstance) map[string]interface{} {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetQuery, &ctx.QueryParsed)
-}
-
-func GetHeadersParsed(instance *instance.RequestProcessorInstance) map[string]interface{} {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetHeaders, &ctx.HeadersParsed)
-}
-
 func IsIpBypassed(instance *instance.RequestProcessorInstance) bool {
 	ctx := GetContext(instance)
 	return GetFromCache(instance, ContextSetIsIpBypassed, &ctx.IsIpBypassed)
@@ -194,41 +170,6 @@ func IsEndpointRateLimited(instance *instance.RequestProcessorInstance) bool {
 func IsEndpointProtectionTurnedOff(instance *instance.RequestProcessorInstance) bool {
 	ctx := GetContext(instance)
 	return GetFromCache(instance, ContextSetIsEndpointProtectionTurnedOff, &ctx.IsEndpointProtectionTurnedOff)
-}
-
-func GetBodyParsed(instance *instance.RequestProcessorInstance) map[string]interface{} {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetBody, &ctx.BodyParsed)
-}
-
-func GetCookiesParsed(instance *instance.RequestProcessorInstance) map[string]interface{} {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetCookies, &ctx.CookiesParsed)
-}
-
-func GetBodyParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetBodyIndex, &ctx.BodyParsedFlattened)
-}
-
-func GetQueryParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetQuery, &ctx.QueryParsedFlattened)
-}
-
-func GetCookiesParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetCookies, &ctx.CookiesParsedFlattened)
-}
-
-func GetRouteParamsParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetRouteParams, &ctx.RouteParamsParsedFlattened)
-}
-
-func GetHeadersParsedFlattened(instance *instance.RequestProcessorInstance) map[string]string {
-	ctx := GetContext(instance)
-	return GetFromCache(instance, ContextSetHeaders, &ctx.HeadersParsedFlattened)
 }
 
 func GetUserName(instance *instance.RequestProcessorInstance) string {

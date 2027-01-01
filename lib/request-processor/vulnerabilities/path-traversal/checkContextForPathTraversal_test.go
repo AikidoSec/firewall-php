@@ -120,18 +120,18 @@ func TestSanitizePath(t *testing.T) {
 func TestCheckContextForPathTraversal_DefersBodyIndexUntilNeeded(t *testing.T) {
 	instance := context.LoadForUnitTests(map[string]string{"body": `{"setting":"enabled"}`})
 	defer context.UnloadForUnitTests()
-	ctx := context.GetContext(instance)
 
 	CheckContextForPathTraversal(instance, "config/settings.json", "fopen", true)
-	if ctx.BodyParsedFlattened != nil {
+	if _, paths := context.GetBodyStateForUnitTests(instance); paths != nil {
 		t.Fatal("opening config/settings.json indexed the request body")
 	}
 
 	CheckContextForPathTraversal(instance, "/var/app/config/settings.json", "fopen", true)
-	if ctx.BodyParsedFlattened == nil {
+	_, paths := context.GetBodyStateForUnitTests(instance)
+	if paths == nil {
 		t.Fatal("opening /var/app/config/settings.json did not index the request body")
 	}
-	if got := (*ctx.BodyParsedFlattened)["enabled"]; got != ".setting" {
+	if got := paths["enabled"]; got != ".setting" {
 		t.Fatalf("expected enabled at .setting, got %q", got)
 	}
 }
@@ -140,17 +140,19 @@ func TestPathChecksReuseBodyCandidates(t *testing.T) {
 	instance := context.LoadForUnitTests(map[string]string{"body": `{"file":"../notes.txt"}`})
 	defer context.UnloadForUnitTests()
 
-	CheckContextForPathTraversal(instance, "/var/app/a.txt", "fopen", true)
-	ctx := context.GetContext(instance)
-	if ctx.BodyParsedFlattened == nil {
-		t.Fatal("first check did not load the body inputs")
-	}
+	original := pathInputs
+	defer func() { pathInputs = original }()
+	calls := 0
+	pathInputs = context.NewInputCandidates(func(input string) (string, bool) {
+		calls++
+		return pathCandidate(input)
+	})
 
-	// Clear only the body index so a second pass over the inputs would rebuild it.
-	ctx.BodyParsedFlattened = nil
+	CheckContextForPathTraversal(instance, "/var/app/a.txt", "fopen", true)
+	first := calls
 	CheckContextForPathTraversal(instance, "/var/app/b.txt", "fopen", true)
-	if ctx.BodyParsedFlattened != nil {
-		t.Fatal("second check reloaded the body inputs")
+	if first == 0 || calls != first {
+		t.Fatalf("expected one pass over inputs, got %d calls then %d more", first, calls-first)
 	}
 }
 

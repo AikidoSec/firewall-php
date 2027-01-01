@@ -9,6 +9,7 @@ import (
 	"fmt"
 	. "main/aikido_types"
 	"main/instance"
+	"maps"
 )
 
 var TestContext map[string]string
@@ -73,6 +74,16 @@ func LoadForUnitTests(context map[string]string) *instance.RequestProcessorInsta
 func UnloadForUnitTests() {
 	TestServer = nil
 	TestContext = nil
+}
+
+func GetBodyStateForUnitTests(inst *instance.RequestProcessorInstance) (loaded bool, paths map[string]string) {
+	body := &GetContext(inst).inputs[Body]
+	return body.raw != nil, maps.Clone(body.paths)
+}
+
+func ResetWithBodyIndexForUnitTests(inst *instance.RequestProcessorInstance, paths map[string]string) {
+	Clear(inst)
+	GetContext(inst).inputs[Body].paths = paths
 }
 
 func SetTestServer(instance *instance.RequestProcessorInstance, server *ServerData) {

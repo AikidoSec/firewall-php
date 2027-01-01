@@ -19,21 +19,19 @@ func CheckContextForPathTraversal(instance *instance.RequestProcessorInstance, f
 	trimmedFilename := helpers.TrimInvisible(filename)
 	sanitizedPath := SanitizePath(trimmedFilename)
 
-	for _, source := range context.SOURCES {
-		for _, str := range pathInputs.Get(instance, source) {
-			trimmedInputString := helpers.TrimInvisible(str)
-			inputString := SanitizePath(trimmedInputString)
-			if detectPathTraversal(sanitizedPath, inputString, checkPathStart) {
-				return &utils.InterceptorResult{
-					Operation:     operation,
-					Kind:          utils.Path_traversal,
-					Source:        source.Name,
-					PathToPayload: source.CacheGet(instance)[str],
-					Metadata: map[string]string{
-						"filename": filename,
-					},
-					Payload: str,
-				}
+	for input := range pathInputs.All(instance) {
+		trimmedInputString := helpers.TrimInvisible(input.Value)
+		inputString := SanitizePath(trimmedInputString)
+		if detectPathTraversal(sanitizedPath, inputString, checkPathStart) {
+			return &utils.InterceptorResult{
+				Operation:     operation,
+				Kind:          utils.Path_traversal,
+				Source:        input.Source,
+				PathToPayload: context.InputPath(input),
+				Metadata: map[string]string{
+					"filename": filename,
+				},
+				Payload: input.Value,
 			}
 		}
 	}
